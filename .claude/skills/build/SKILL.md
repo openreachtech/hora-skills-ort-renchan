@@ -48,6 +48,8 @@ Each skill folder is then copied to `dist/skills/<folder name>/` **byte for byte
 - The `name:` line stays. The field and the folder name are the same string by construction, so there is no second, divergent source of truth to remove.
 - No source note is appended. The source path is `kit/skills/<name>/`, and the prefix names the library, so an installed `hor-query-resolver/` already says where it came from. A footer repeating it would be text to maintain that carries nothing.
 
+The build also copies `kit/hora-package.json` to `dist/hora-package.json` and `kit/stack/` to `dist/stack/`, replacing the previous copies, so `hora-core resolve` finds the origin declaration and its handbook pages where it looks for them. A declaration that is not valid JSON aborts the build with the checks below.
+
 Validation runs before the deletion, so a source tree that cannot produce a valid flat namespace leaves the previous output untouched rather than half-replaced. Every problem found is reported at once, not one per run:
 
 | Aborts the build | Why |
