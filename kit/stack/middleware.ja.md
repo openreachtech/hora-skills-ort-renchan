@@ -1,10 +1,8 @@
-<!-- English: [middleware.md](./middleware.md) — 片方を直したら、同じコミットでもう片方も直してください -->
-
 # ミドルウェアと、API スタイルの既定
 
 *[English](./middleware.md)*
 
-backend の横で何が動くか、そのうち何が落とせないか、そして API スタイルについて何も言っていない spec は何を選んだことになるか。宣言はあくまで spec 自身の表です — この文書は、その既定値と結合規則の出どころです。
+backend の横で何が動くか、そのうち何が落とせないか、そして API スタイルについて何も言っていない spec は何を選んだことになるか。宣言はあくまで spec 自身の表です。この文書は、その既定値と結合規則の出どころです。
 
 ## 既定のミドルウェア
 
@@ -15,9 +13,9 @@ spec の手動確認表の出発点。プロジェクトが実際に何を使う
 | MariaDB | 10.5.12 | (default) | 主データストア |
 | Redis | 7.4 | (default) | キューのストア(BullMQ) |
 | MinIO | latest | `minio` | S3 互換オブジェクトストレージ |
-| Elasticsearch | — | `elasticsearch` | 検索。導入するバージョンで |
-| Kafka | — | `kafka` | イベントストリーミング。導入するバージョンで |
-| Qdrant | — | `qdrant` | ベクトル検索。導入するバージョンで |
+| Elasticsearch | (なし) | `elasticsearch` | 検索。導入するバージョンで |
+| Kafka | (なし) | `kafka` | イベントストリーミング。導入するバージョンで |
+| Qdrant | (なし) | `qdrant` | ベクトル検索。導入するバージョンで |
 
 **npm 依存のバージョンではなく、サーバーのバージョンを書く。** npm クライアントライブラリのバージョンは、接続先サーバーについて何も言いません。
 
@@ -26,18 +24,18 @@ spec の手動確認表の出発点。プロジェクトが実際に何を使う
 ## 表を縛る規則
 
 - **バックグラウンドジョブのあるプロジェクトで Redis は落とせない。** Job 規約は BullMQ に乗り、BullMQ は Redis を必要とします。background-jobs セクションに行が 1 つでもある spec は、手動確認表にも Redis を宣言しなければなりません
-- **プロファイルは spec が有効化する。手作業ではない。** どのオプションサービスをローカルで動かすかは、spec の手動確認セクションに従い、`COMPOSE_PROFILES` を通して決まります([`origins/renchan.md`](./origins/renchan.ja.md))
+- **プロファイルは spec が有効化する。手作業ではない。** どのオプションサービスをローカルで動かすかは、spec の手動確認セクションに従い、`COMPOSE_PROFILES` を通して決まります([`origins/renchan.ja.md`](./origins/renchan.ja.md))
 - **MariaDB のバージョンは CI(`test-with-mariadb.yml`)と一致させる。** ローカルで通るものが CI でも通るように
-- **別のデータベースを宣言する spec は `/hora-setup` で切り替える**。`SKILL.md` の step 7 です。切り替えが何を変えるかは [`origins/renchan.md`](./origins/renchan.ja.md) にあります
+- **別のデータベースを宣言する spec は、`/hora-setup` の step 7 で切り替える**。切り替えが何を変えるかは [`origins/renchan.ja.md`](./origins/renchan.ja.md) にあります
 
 ## API スタイルの既定
 
-**この boilerplate 群は GraphQL を中心に組まれているので、何も言っていない spec は GraphQL と言ったことになります。**
+**サーバーのプロトコルを何も指定していない spec は、プロジェクトの既定を選んだことになります。** 既定は `.hora/stack/resolved.json` の `stack.defaultProtocol` から読み、決め打ちしません。
 
-**REST は使えます。ただし選ぶには理由の明記が必要です。** 数えられる理由:
+**既定以外のプロトコルで話すサーバーには、理由の明記が必要です。** REST を選ぶ理由として数えられるもの:
 
 - すでに存在し、すでに REST を話す消費者
-- GraphQL を話せない第三者 — webhook、コールバック、デバイス
+- GraphQL を話せない第三者(webhook、コールバック、デバイスなど)
 - GraphQL が不得手な転送: ファイルダウンロード、リダイレクト、生のペイロード
 - 固定の URL 形状が契約の一部である公開サーフェス
 

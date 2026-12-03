@@ -1,10 +1,8 @@
-<!-- 日本語版: [renchan.ja.md](./renchan.ja.md) — 片方を直したら、同じコミットでもう片方も直してください -->
-
-# Origin `renchan` — the backend repository
+# Origin `renchan`, the backend repository
 
 *[日本語](./renchan.ja.md)*
 
-What `/hora-setup` needs to know to create and initialize a repository whose declared origin is `renchan`. The git handling itself — fetching the newest tag, discarding history, which branch the repository starts on — is the kit's own and is not restated here.
+What `/hora-setup` needs to know to create and initialize a repository whose declared origin is `renchan`. The git handling itself (fetching the newest tag, discarding history, which branch the repository starts on) is the kit's own and is not restated here.
 
 ## Where it comes from
 
@@ -40,7 +38,7 @@ A directory that already exists is treated as already fetched, however it got th
 
 ### The stack, roughly
 
-A rough guide before the real tree is read — **not** a statement of conventions:
+A rough guide before the real tree is read, **not** a statement of conventions:
 
 | | Main dependencies |
 |---|---|
@@ -50,11 +48,11 @@ A rough guide before the real tree is read — **not** a statement of convention
 
 ## What a frontend relies on
 
-**The backend accepts `multipart/form-data` on every operation.** A furo frontend sends every request that way, whether a file is attached or not (`furo.md`, "How it reaches the backend"). So the multipart parser is in use even where no operation takes an upload: an audit that reads the backend alone finds nothing calling it, and removing it turns every request from the frontend into `415`.
+**The backend accepts `multipart/form-data` on every operation.** A furo frontend sends every request that way, whether a file is attached or not (see "How it reaches the backend" on the `furo` origin's page, the path `pages.origin` holds in that origin's entry of `origins` in `.hora/stack/resolved.json`). So the multipart parser is in use even where no operation takes an upload: an audit that reads the backend alone finds nothing calling it, and removing it turns every request from the frontend into `415`.
 
 ## What to fill in
 
-### `package.json` — `name` and `description`
+### `name` and `description` in `package.json`
 
 The boilerplate arrives with `"name": "TODO: fulfill here ❌️"`.
 
@@ -109,7 +107,7 @@ DATABASE_PORT=3306
 
 **These values are MariaDB's.** A spec that names another database changes them, as [the database switch](#the-database-when-the-spec-names-another-one) says.
 
-**Follow the keys the real boilerplate ships — the above is a guide.** Since the same run writes both the compose file and `.env.development`, the two are structurally guaranteed to agree.
+**Follow the keys the real boilerplate ships, because the above is only a guide.** Since the same run writes both the compose file and `.env.development`, the two are structurally guaranteed to agree.
 
 ### The database, when the spec names another one
 
@@ -123,7 +121,7 @@ DATABASE_PORT=3306
 
 `<version>` is the server version the table writes. **A database this table does not list is a stop-and-ask**, never a guess at its dialect.
 
-**The switch has five parts**, all written into the same values commit as the rest of step 7:
+**The switch has five parts**, all written into the same values commit as the rest of step 7 of `/hora-setup`:
 
 1. `npm install` the new row's driver packages.
 2. Point `config.cjs` at the new dialect. `live` holds its credentials in the file, so its `dialect` and `port` change there. `staging` and `production` read `DATABASE_DIALECT` and `DATABASE_PORT`, so the file stays and the values change in `.env.development` and in whatever supplies the process environment.
@@ -135,18 +133,18 @@ DATABASE_PORT=3306
 
 ### Which env files are committed
 
-**`.env.development` is committed, with these values in it.** Env files fall on two sides of one line — the line `/hor-security-audit` holds, in the same words:
+**`.env.development` is committed, with these values in it.** Env files fall on two sides of one line, the one `/hor-security-audit` holds, in the same words:
 
 | Side | Files | Committed |
 |---|---|---|
 | **production-facing** | `.env`, `.env.production`, `.env.prod`, `.env.staging` | never. `.env.staging` is shared with a client at times, so it is held as production |
-| **local** | every other per-environment file — `.env.development`, `.env.live`, `.env.live-local`, `.env.test` and their like | yes, holding only values that reach the local machine: an endpoint on `127.0.0.1` or `localhost`, a placeholder credential, the connection of a CI or test database |
+| **local** | every other per-environment file (`.env.development`, `.env.live`, `.env.live-local`, `.env.test` and their like) | yes, holding only values that reach the local machine: an endpoint on `127.0.0.1` or `localhost`, a placeholder credential, the connection of a CI or test database |
 
-**An external host, a real staging or production endpoint, or a key-shaped value — an API key, a token — never goes into a local env file.** The compose below holds placeholder credentials on the same ground: every port it publishes is on `127.0.0.1`, so only this machine reaches them.
+**An external host, a real staging or production endpoint, or a key-shaped value (an API key, a token) never goes into a local env file.** The compose below holds placeholder credentials on the same ground: every port it publishes is on `127.0.0.1`, so only this machine reaches them.
 
 ## What to place
 
-**The boilerplate ships startup scripts (`db:setup` / `db:seed:dev` / `db:refresh` / `dev`) but no docker or compose file — what is missing is the middleware.** Two files go into the backend repository itself, next to its `.env.development`. Not into the parent: the backend is an independent repository, and someone will clone it alone and work without the parent.
+**The boilerplate ships startup scripts (`db:setup` / `db:seed:dev` / `db:refresh` / `dev`) but no docker or compose file, so what is missing is the middleware.** Two files go into the backend repository itself, next to its `.env.development`. Not into the parent: the backend is an independent repository, and someone will clone it alone and work without the parent.
 
 **Never overwrite either file if it is already there.** A repository adopted into Hora Kit very often brings its own docker setup, tuned to that project. Leave it, read it for what profiles it offers, and report the difference against the spec's manual-verification table.
 
@@ -181,9 +179,9 @@ The verbs are `start` / `stop`, not Docker's `up` / `down`. `--wait` waits for t
 
 **`--env-file` points at `.env.development` explicitly.** Compose defaults to reading `.env`, which is never touched outside production.
 
-Do not name it `compose.yaml`. **A name must not claim to be the tool** — every existing file names its own (`eslint.config.js` / `jest.config.js` / `pm2.config.cjs`). It is not an npm script either: a `.sh` runs even before `npm install`.
+Do not name it `compose.yaml`. **A name must not claim to be the tool.** Every existing file names its own (`eslint.config.js` / `jest.config.js` / `pm2.config.cjs`). It is not an npm script either: a `.sh` runs even before `npm install`.
 
-### `docker-compose.development.yml` — everything included, off by default via `profiles`
+### `docker-compose.development.yml`, everything included and off by default via `profiles`
 
 Get it into a state where what is needed **is already written**, so image names, versions and environment variables never have to be looked up again. Use **`profiles`, not commenting things out.**
 
@@ -202,7 +200,7 @@ profiles                elasticsearch / kafka / qdrant / minio
 
 **Write values in directly. Do not reference `.env`.** It is gitignored and is guaranteed not to exist right after a clone, so a referenced value would come out empty. Fix the host to localhost and fix the port.
 
-**Publish every port on `127.0.0.1`.** `'3306:3306'` binds every interface on the machine, so a database whose password is `password` becomes reachable from whatever network the laptop is attached to — a cafe or a coworking LAN. `'127.0.0.1:3306:3306'` reaches this machine and nowhere else, and the application, the tooling and CI all connect over loopback anyway. The same holds for every service a profile turns on.
+**Publish every port on `127.0.0.1`.** `'3306:3306'` binds every interface on the machine, so a database whose password is `password` becomes reachable from whatever network the laptop is attached to, such as a cafe or a coworking LAN. `'127.0.0.1:3306:3306'` reaches this machine and nowhere else, and the application, the tooling and CI all connect over loopback anyway. The same holds for every service a profile turns on.
 
 ```yaml
 services:
@@ -235,11 +233,11 @@ Using object storage → turn on `minio`. A search platform marked "not introduc
 
 Run it in the repository once the values are filled in.
 
-**`@openreachtech/hora-ecosystem` does not go into this repository's `package.json`.** One entry in the parent's devDependencies is enough — the catalog is readable from the parent whichever side is being implemented. This repository is its own independent git repo, and a standalone checkout has no parent `node_modules`: **the catalog is reference material for development, not a product dependency.**
+**`@openreachtech/hora-ecosystem` does not go into this repository's `package.json`.** One entry in the parent's devDependencies is enough, because the catalog is readable from the parent whichever side is being implemented. This repository is its own independent git repo, and a standalone checkout has no parent `node_modules`: **the catalog is reference material for development, not a product dependency.**
 
 ## What to read once it is there
 
-The tree itself is the authority — nothing in this handbook overrides it. If there is a `CLAUDE.md`, read it first. Then, at minimum, get hold of:
+The tree itself is the authority, and nothing in this handbook overrides it. If there is a `CLAUDE.md`, read it first. Then, at minimum, get hold of:
 
 ```
 Directory layout          where things go
