@@ -2,9 +2,11 @@ import {
   execFileSync,
 } from 'node:child_process'
 import {
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs'
 import {
   join,
@@ -24,6 +26,16 @@ describe('.claude/skills/build/scripts/build.js', () => {
           recursive: true,
           force: true,
         }
+      )
+      mkdirSync(
+        join(repoRoot, 'dist/stack'),
+        {
+          recursive: true,
+        }
+      )
+      writeFileSync(
+        join(repoRoot, 'dist/stack/removed-page.md'),
+        '# A page kit/stack/ no longer holds\n'
       )
       execFileSync(
         'node',
