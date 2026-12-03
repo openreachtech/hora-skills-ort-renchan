@@ -1,67 +1,108 @@
 import {
-  existsSync,
   readFileSync,
 } from 'node:fs'
-import {
-  fileURLToPath,
-} from 'node:url'
-
-const kitPath = fileURLToPath(new URL('../../../kit/', import.meta.url))
-
-const declaration = JSON.parse(readFileSync(`${kitPath}hora-package.json`, 'utf8'))
-
-const namePattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/u
-const protocolIdPattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*@[1-9][0-9]*$/u
-const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 
 describe('kit/hora-package.json', () => {
-  describe('should declare the renchan origin', () => {
-    test('with every required field and value', () => {
-      expect(declaration)
-        .toEqual({
-          schemaVersion: 1,
-          kind: 'origin',
-          name: 'renchan',
-          role: 'backend',
-          language: 'js-ts',
-          serves: ['graphql@1', 'rest@1'],
-          defaultProtocol: 'graphql@1',
-          template: {
-            repository: 'openreachtech/renchan-boilerplate',
-            tags: '>=1.19.0 <2.0.0',
-          },
-          horaKit: '>=1.0.0 <2.0.0',
-        })
+  describe('declaration', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+
+      test('should be the renchan origin declaration', () => {
+        expect(declaration)
+          .toEqual({
+            schemaVersion: 1,
+            kind: 'origin',
+            name: 'renchan',
+            role: 'backend',
+            language: 'js-ts',
+            serves: ['graphql@1', 'rest@1'],
+            defaultProtocol: 'graphql@1',
+            template: {
+              repository: 'openreachtech/renchan-boilerplate',
+              tags: '>=1.19.0 <2.0.0',
+            },
+            horaKit: '>=1.0.0 <2.0.0',
+          })
+      })
     })
   })
 
-  describe('should hold the shapes hora-package.schema.json requires of an origin', () => {
-    test.each(['name', 'language'])('%s matches the name pattern', key => {
-      expect(declaration[key])
-        .toMatch(namePattern)
-    })
+  describe('name', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+      const namePattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/u
 
-    test.each(declaration.serves)('serves %s as a protocol ID', protocolId => {
-      expect(protocolId)
-        .toMatch(protocolIdPattern)
+      test('should match the name pattern of the schema', () => {
+        expect(declaration.name)
+          .toMatch(namePattern)
+      })
     })
+  })
 
-    test('serves each protocol once', () => {
-      expect(new Set(declaration.serves).size)
-        .toBe(declaration.serves.length)
+  describe('language', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+      const namePattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/u
+
+      test('should match the name pattern of the schema', () => {
+        expect(declaration.language)
+          .toMatch(namePattern)
+      })
     })
+  })
 
-    test('defaultProtocol is one of serves', () => {
-      expect(declaration.serves)
-        .toContain(declaration.defaultProtocol)
+  describe('serves', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+      const protocolIdPattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*@[1-9][0-9]*$/u
+
+      test('should hold only protocol IDs', () => {
+        expect.each(declaration.serves)
+          .toMatch(protocolIdPattern)
+      })
     })
+  })
 
-    test('template repository matches the repository pattern', () => {
-      expect(declaration.template.repository)
-        .toMatch(repositoryPattern)
+  describe('defaultProtocol', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+
+      test('should be one of serves', () => {
+        expect(declaration.serves)
+          .toContain(declaration.defaultProtocol)
+      })
     })
+  })
 
-    test('names no key the schema does not know', () => {
+  describe('template.repository', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
+      const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
+
+      test('should match the repository pattern of the schema', () => {
+        expect(declaration.template.repository)
+          .toMatch(repositoryPattern)
+      })
+    })
+  })
+
+  describe('key set', () => {
+    describe('when read', () => {
+      const declaration = JSON.parse(
+        readFileSync(new URL('../../../kit/hora-package.json', import.meta.url), 'utf8')
+      )
       const knownKeys = [
         'schemaVersion',
         'kind',
@@ -77,41 +118,59 @@ describe('kit/hora-package.json', () => {
         'requires',
       ]
 
-      const unknownKeys = Object.keys(declaration)
-        .filter(key => !knownKeys.includes(key))
-
-      expect(unknownKeys)
-        .toEqual([])
+      test('should hold only keys the schema knows', () => {
+        expect(knownKeys)
+          .toEqual(
+            expect.arrayContaining(Object.keys(declaration))
+          )
+      })
     })
   })
 })
 
-describe('kit/stack/', () => {
-  describe('should hold every handbook page of the origin', () => {
-    const cases = [
-      `origins/${declaration.name}.md`,
-      `origins/${declaration.name}.ja.md`,
-      'middleware.md',
-      'middleware.ja.md',
-      'artifacts.md',
-      'artifacts.ja.md',
-    ]
+describe('kit/stack/**/*.md', () => {
+  describe('handbook pages', () => {
+    describe('when each page of the origin is read', () => {
+      const stackUrl = new URL('../../../kit/stack/', import.meta.url)
+      const cases = [
+        { input: { pagePath: 'origins/renchan.md' } },
+        { input: { pagePath: 'origins/renchan.ja.md' } },
+        { input: { pagePath: 'middleware.md' } },
+        { input: { pagePath: 'middleware.ja.md' } },
+        { input: { pagePath: 'artifacts.md' } },
+        { input: { pagePath: 'artifacts.ja.md' } },
+      ]
 
-    test.each(cases)('%s', pagePath => {
-      expect(existsSync(`${kitPath}stack/${pagePath}`))
-        .toBe(true)
+      test.each(cases)('should open with a level-1 heading: $input.pagePath', ({ input }) => {
+        const received = readFileSync(new URL(input.pagePath, stackUrl), 'utf8')
+
+        expect(received)
+          .toMatch(/^# \S/u)
+      })
+
+      test.each(cases)('should hold at least one section: $input.pagePath', ({ input }) => {
+        const received = readFileSync(new URL(input.pagePath, stackUrl), 'utf8')
+
+        expect(received)
+          .toMatch(/^## \S/mu)
+      })
     })
   })
 
-  describe('should state the jest worker memory in the origin page', () => {
-    const cases = [
-      `origins/${declaration.name}.md`,
-      `origins/${declaration.name}.ja.md`,
-    ]
+  describe('jest worker memory', () => {
+    describe('when the page of the origin is read', () => {
+      const stackUrl = new URL('../../../kit/stack/', import.meta.url)
+      const cases = [
+        { input: { pagePath: 'origins/renchan.md' }, expected: '`2048` MB' },
+        { input: { pagePath: 'origins/renchan.ja.md' }, expected: '`2048` MB' },
+      ]
 
-    test.each(cases)('%s', pagePath => {
-      expect(readFileSync(`${kitPath}stack/${pagePath}`, 'utf8'))
-        .toContain('`2048` MB')
+      test.each(cases)('should state the figure: $input.pagePath', ({ input, expected }) => {
+        const received = readFileSync(new URL(input.pagePath, stackUrl), 'utf8')
+
+        expect(received)
+          .toContain(expected)
+      })
     })
   })
 })

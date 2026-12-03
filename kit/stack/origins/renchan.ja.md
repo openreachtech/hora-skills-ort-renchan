@@ -1,10 +1,8 @@
-<!-- English: [renchan.md](./renchan.md) — 片方を直したら、同じコミットでもう片方も直してください -->
-
-# Origin `renchan` — backend リポジトリ
+# Origin `renchan`(backend リポジトリ)
 
 *[English](./renchan.md)*
 
-宣言された origin が `renchan` の行についてリポジトリを作り初期化するために、`/hora-setup` が知る必要のあること。git の扱いそのもの — 最新タグの取得、履歴の破棄、リポジトリがどのブランチで始まるか — は kit 自身のもので、ここには書き直しません。
+宣言された origin が `renchan` の行についてリポジトリを作り初期化するために、`/hora-setup` が知る必要のあること。git の扱いそのもの(最新タグの取得、履歴の破棄、リポジトリがどのブランチで始まるか)は kit 自身のもので、ここには書き直しません。
 
 ## どこから来るか
 
@@ -40,21 +38,21 @@ gh api repos/<owner>/<repository>/tarball/<tag> | tar -xz --strip-components 1 -
 
 ### スタックの概観
 
-実物の木を読む前の目安 — 規約の記述では**ありません**:
+実物の木を読む前の目安であり、規約の記述では**ありません**:
 
 | | 主な依存 |
 |---|---|
 | backend | express / graphql-http / graphql-ws / @graphql-tools/* / sequelize / mariadb / ioredis / pm2 |
 
-**ミドルウェアを使うのは backend だけです。** 横で動くものは [`../middleware.md`](../middleware.md) を見てください。
+**ミドルウェアを使うのは backend だけです。** 横で動くものは [`../middleware.ja.md`](../middleware.ja.md) を見てください。
 
 ## frontend が前提にしていること
 
-**backend は、すべての operation で `multipart/form-data` を受け付けます。** furo の frontend は、ファイルを添えるかどうかにかかわらず、どの request もこの形で送ります（`furo.md` の「backend への届き方」）。そのため multipart の parser は、upload を受ける operation が 1 つもなくても使われています。backend だけを読む監査には呼び出し元が見えませんが、外すと frontend からの request はすべて `415` になります。
+**backend は、すべての operation で `multipart/form-data` を受け付けます。** furo の frontend は、ファイルを添えるかどうかにかかわらず、どの request もこの形で送ります（`.hora/stack/resolved.json` の `origins` にある `furo` の entry の `pages.origin` が指す page の「backend への届き方」）。そのため multipart の parser は、upload を受ける operation が 1 つもなくても使われています。backend だけを読む監査には呼び出し元が見えませんが、外すと frontend からの request はすべて `415` になります。
 
 ## 何を埋めるか
 
-### `package.json` — `name` と `description`
+### `package.json` の `name` と `description`
 
 boilerplate は `"name": "TODO: fulfill here ❌️"` の状態で届きます。
 
@@ -109,7 +107,7 @@ DATABASE_PORT=3306
 
 **これらの値は MariaDB のものです。** 別のデータベースを挙げる spec は、[データベースの切り替え](#spec-が別のデータベースを指すとき)の手順に従ってこれらを変えます。
 
-**実物の boilerplate が持ってくるキーに従うこと — 上記は目安です。** 同じ実行が compose ファイルと `.env.development` の両方を書くので、両者は構造的に一致が保証されます。
+**実物の boilerplate が持ってくるキーに従うこと。上記は目安です。** 同じ実行が compose ファイルと `.env.development` の両方を書くので、両者は構造的に一致が保証されます。
 
 ### spec が別のデータベースを指すとき
 
@@ -123,7 +121,7 @@ DATABASE_PORT=3306
 
 `<version>` は表に書かれたサーバーのバージョンです。**この表に無いデータベースは stop-and-ask** で、dialect を推測しません。
 
-**切り替えは 5 つの部分から成り**、すべて step 7 のほかの作業と同じ values コミットに書き込みます:
+**切り替えは 5 つの部分から成り**、すべて `/hora-setup` の step 7 のほかの作業と同じ values コミットに書き込みます:
 
 1. 新しい行のドライバーのパッケージを `npm install` する。
 2. `config.cjs` を新しい dialect に向ける。`live` は認証情報をファイルに持つので、その `dialect` と `port` をファイルで変えます。`staging` と `production` は `DATABASE_DIALECT` と `DATABASE_PORT` を読むので、ファイルはそのままに、`.env.development` とプロセス環境を与えるものの側で値を変えます。
@@ -135,18 +133,18 @@ DATABASE_PORT=3306
 
 ### どの env ファイルをコミットするか
 
-**`.env.development` は、これらの値を入れたままコミットします。** env ファイルは 1 本の線の両側に分かれます — `/hor-security-audit` が持つのと同じ線を、同じ言葉で書きます:
+**`.env.development` は、これらの値を入れたままコミットします。** env ファイルは 1 本の線の両側に分かれます。`/hor-security-audit` が持つのと同じ線を、同じ言葉で書きます:
 
 | 側 | ファイル | コミット |
 |---|---|---|
 | **本番関連** | `.env`、`.env.production`、`.env.prod`、`.env.staging` | しない。`.env.staging` は客先に共有することがあるので、本番に準じる |
-| **ローカル** | それ以外の環境ごとのファイル — `.env.development`、`.env.live`、`.env.live-local`、`.env.test` など | する。入れてよいのはローカルにしか届かない値だけ: `127.0.0.1` か `localhost` の接続先、仮の認証情報、CI やテスト用の DB の接続情報 |
+| **ローカル** | それ以外の環境ごとのファイル(`.env.development`、`.env.live`、`.env.live-local`、`.env.test` など) | する。入れてよいのはローカルにしか届かない値だけ: `127.0.0.1` か `localhost` の接続先、仮の認証情報、CI やテスト用の DB の接続情報 |
 
 **外部のホスト、実在する staging や本番の接続先、鍵の形をした値（API キー、token）は、ローカルの env ファイルに決して入れません。** 下の compose が仮の認証情報を持つのも同じ理由です: 公開するポートはすべて `127.0.0.1` なので、届くのはこのマシンだけです。
 
 ## 何を置くか
 
-**boilerplate は起動スクリプト(`db:setup` / `db:seed:dev` / `db:refresh` / `dev`)を同梱していますが、docker / compose ファイルはありません — 足りないのはミドルウェアです。** 2 つのファイルを backend リポジトリ自身、その `.env.development` の隣に置きます。親には置きません: backend は独立したリポジトリで、誰かが単体でクローンし、親なしで作業するからです。
+**boilerplate は起動スクリプト(`db:setup` / `db:seed:dev` / `db:refresh` / `dev`)を同梱していますが、docker / compose ファイルはありません。足りないのはミドルウェアです。** 2 つのファイルを backend リポジトリ自身、その `.env.development` の隣に置きます。親には置きません: backend は独立したリポジトリで、誰かが単体でクローンし、親なしで作業するからです。
 
 **すでに存在するファイルは決して上書きしない。** Hora Kit に採用されたリポジトリは、そのプロジェクトに調整された docker 一式を持っていることがとても多い。そのまま残し、どのプロファイルを提供しているかを読み、spec の手動確認表との差分を報告します。
 
@@ -181,9 +179,9 @@ esac
 
 **`--env-file` は明示的に `.env.development` を指します。** Compose の既定は `.env` を読みますが、`.env` は本番以外で触りません。
 
-`compose.yaml` という名前にはしません。**名前がツールを名乗ってはいけない** — 既存のファイルはどれも自分の名を名乗っています(`eslint.config.js` / `jest.config.js` / `pm2.config.cjs`)。npm script でもありません: `.sh` は `npm install` の前でも動きます。
+`compose.yaml` という名前にはしません。**名前がツールを名乗ってはいけない。** 既存のファイルはどれも自分の名を名乗っています(`eslint.config.js` / `jest.config.js` / `pm2.config.cjs`)。npm script でもありません: `.sh` は `npm install` の前でも動きます。
 
-### `docker-compose.development.yml` — 全部入り・既定はオフ(`profiles`)
+### `docker-compose.development.yml`、全部入りで既定はオフ(`profiles`)
 
 必要なものが**すでに書かれている**状態にして、イメージ名・バージョン・環境変数を二度と調べ直さなくて済むようにします。**コメントアウトではなく `profiles`** を使います。
 
@@ -198,11 +196,11 @@ esac
 profiles                  elasticsearch / kafka / qdrant / minio
 ```
 
-**Redis は Job 規約が乗るキューの必須依存**([`../middleware.md`](../middleware.md))なので、Job のあるプロジェクトは落とせません。
+**Redis は Job 規約が乗るキューの必須依存**([`../middleware.ja.md`](../middleware.ja.md))なので、Job のあるプロジェクトは落とせません。
 
 **値は直接書き込む。`.env` を参照しない。** `.env` は gitignore されており、クローン直後には存在しないことが保証されているので、参照した値は空になります。ホストは localhost に、ポートは固定します。
 
-**すべてのポートを `127.0.0.1` で公開する。** `'3306:3306'` はマシンの全インターフェースに bind するので、パスワードが `password` のデータベースが、ラップトップの繋がったネットワーク — カフェやコワーキングの LAN — から到達可能になります。`'127.0.0.1:3306:3306'` はこのマシンにだけ届き、アプリケーションもツーリングも CI もどのみち loopback で接続します。プロファイルで有効化するすべてのサービスにも同じことが言えます。
+**すべてのポートを `127.0.0.1` で公開する。** `'3306:3306'` はマシンの全インターフェースに bind するので、パスワードが `password` のデータベースが、ラップトップの繋がったネットワーク(カフェやコワーキングの LAN など)から到達可能になります。`'127.0.0.1:3306:3306'` はこのマシンにだけ届き、アプリケーションもツーリングも CI もどのみち loopback で接続します。プロファイルで有効化するすべてのサービスにも同じことが言えます。
 
 ```yaml
 services:
@@ -235,11 +233,11 @@ COMPOSE_PROFILES=minio
 
 値を埋め終わったリポジトリで実行します。
 
-**`@openreachtech/hora-ecosystem` はこのリポジトリの `package.json` には入れません。** 親の devDependencies に 1 エントリあれば十分 — どちら側を実装していてもカタログは親から読めます。このリポジトリは独立した git リポジトリで、単体のチェックアウトに親の `node_modules` はありません: **カタログは開発のための参照資料であって、プロダクトの依存ではありません。**
+**`@openreachtech/hora-ecosystem` はこのリポジトリの `package.json` には入れません。** 親の devDependencies に 1 エントリあれば十分で、どちら側を実装していてもカタログは親から読めます。このリポジトリは独立した git リポジトリで、単体のチェックアウトに親の `node_modules` はありません: **カタログは開発のための参照資料であって、プロダクトの依存ではありません。**
 
 ## 届いたら何を読むか
 
-木そのものが権威です — このハンドブックのどの記述も木を上書きしません。`CLAUDE.md` があればまずそれを読みます。その上で、最低限、次を掴みます:
+木そのものが権威であり、このハンドブックのどの記述も木を上書きしません。`CLAUDE.md` があればまずそれを読みます。その上で、最低限、次を掴みます:
 
 ```
 ディレクトリ構成          何がどこに置かれるか

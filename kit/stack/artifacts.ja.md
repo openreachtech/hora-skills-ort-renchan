@@ -1,10 +1,8 @@
-<!-- English: [artifacts.md](./artifacts.md) — 片方を直したら、同じコミットでもう片方も直してください -->
-
 # API 種別ごとに何が生み出されるか
 
 *[English](./artifacts.md)*
 
-spec はすべての操作の種別 — `query` / `mutation` / `subscription` / REST — を明記し、種別は決して推測されません。ビルドのチェックポイントはその値で分岐します。**それぞれの値が各レイヤーで実際に何を生み出すかは、このスタックの答えであり、ここにあります。** それらを*どう書くか*は、装備されたスキルと実物の木のものです。
+spec はすべての操作の種別(`query` / `mutation` / `subscription` / REST)を明記し、種別は決して推測されません。ビルドのチェックポイントはその値で分岐します。**それぞれの値が各レイヤーで実際に何を生み出すかは、このスタックの答えであり、ここにあります。** それらを*どう書くか*は、装備されたスキルと実物の木のものです。
 
 ## サーバーの消費者が読む契約
 
@@ -13,7 +11,7 @@ spec はすべての操作の種別 — `query` / `mutation` / `subscription` / 
 | サーバーのプロトコル | 契約ファイル |
 |---|---|
 | GraphQL | SDL。`<server>.graphql` として |
-| REST | ルート表 — method、path、renderer、リクエストとレスポンスの形 — を `<server>.md` として |
+| REST | ルート表(method、path、renderer、リクエストとレスポンスの形)を `<server>.md` として |
 
 唯一の消費者が同じリポジトリにいるサーバー(worker)に契約ファイルは要りません。
 
@@ -26,7 +24,7 @@ spec はすべての操作の種別 — `query` / `mutation` / `subscription` / 
 | GraphQL subscription | SDL に加え、subscription resolver のスキーマ側半分 |
 | REST | renderer のルートとバージョン |
 
-**型インターフェースと定数はスキーマ設計に属します。** `types/resolvers/` 配下の `.d.ts` や enum 的な定数は、型として表現されたスキーマです — 実物の実装が存在する前に、スタブがすでに両方を必要とします。
+**型インターフェースと定数はスキーマ設計に属します。** `types/resolvers/` 配下の `.d.ts` や enum 的な定数は、型として表現されたスキーマで、実物の実装が存在する前に、スタブがすでに両方を必要とします。
 
 ## 実物の実装で
 
