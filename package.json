@@ -51,6 +51,10 @@
     "eslint": "^9.39.5",
     "jest": "^30.5.2"
   },
+  "peerDependencies": {
+    "@openreachtech/hora-ecosystem": ">=0.2.0 <1.0.0",
+    "@openreachtech/hora-skills-protocols": ">=1.0.0 <2.0.0"
+  },
   "overrides": {
     "@humanfs/node": "^0.16.8",
     "@istanbuljs/load-nyc-config": {
