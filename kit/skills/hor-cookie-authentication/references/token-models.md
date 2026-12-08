@@ -139,3 +139,47 @@ async verifiesPassword ({ password }) {
     .compare(password, passwordHash)
 }
 ```
+
+### `Encipher` is the project's own tool
+
+No published package exports `Encipher`. The project writes it at `app/tools/Encipher.js` and imports it from there (`import Encipher from '../../tools/Encipher.js'` in a model). It hashes with `node:crypto`, so password hashing adds no dependency and no install script:
+
+```js
+import {
+  randomBytes,
+  scrypt,
+  timingSafeEqual,
+} from 'node:crypto'
+import { promisify } from 'node:util'
+
+const scryptAsync = promisify(scrypt)
+const KEY_LENGTH = 64
+
+export default class Encipher {
+  static create () {
+    return new this()
+  }
+
+  async hash (originalText) {
+    const salt = randomBytes(16).toString('hex')
+    const key = await scryptAsync(originalText, salt, KEY_LENGTH)
+
+    return `scrypt$${salt}$${key.toString('hex')}`
+  }
+
+  async compare (originalText, hashedText) {
+    const [scheme, salt, keyHex] = hashedText?.split('$') ?? []
+
+    if (!originalText || scheme !== 'scrypt' || !salt || !keyHex) {
+      return false
+    }
+
+    const expected = Buffer.from(keyHex, 'hex')
+    const actual = await scryptAsync(originalText, salt, expected.length)
+
+    return timingSafeEqual(actual, expected)
+  }
+}
+```
+
+`compare()` answers `false` for an empty candidate or a stored value in another format, never throws. Every place that hashes a password (the sign-up resolver, the dev-login seeder) uses this same tool, so a stored hash always matches what `verifiesPassword` compares against.
