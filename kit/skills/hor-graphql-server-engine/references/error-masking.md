@@ -63,13 +63,12 @@ export default class AppGraphqlHttpHandlerBuilder extends GraphqlHttpHandlerBuil
       source: error.source,
       positions: error.positions,
       path: error.path,
-      extensions: error.extensions,
     })
   }
 }
 ```
 
-The same request then answers `Variable "$input" got invalid value.`, with its `locations` kept. Every other error passes through unchanged, the codes the engine maps included.
+The same request then answers `Variable "$input" got invalid value.`, with its `locations` kept. The masked error keeps no `extensions`, since a scalar that rejects a value may have put the value there. Every other error passes through unchanged, the codes the engine maps included.
 
 ## Build every GraphQL server with it
 

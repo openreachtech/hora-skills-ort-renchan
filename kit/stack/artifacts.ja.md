@@ -44,10 +44,7 @@ spec はすべての操作の種別(`query` / `mutation` / `subscription` / REST
 ```js
 import activate from '../sequelize/_.js'
 
-import {
-  GraphqlServerBuilder,
-} from '@openreachtech/renchan'
-
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
 import CustomerGraphqlServerEngine from './graphql/CustomerGraphqlServerEngine.js'
 
 class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
@@ -56,13 +53,14 @@ class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
     return {
       ...super.config,
       actualResolversPath: null,
+      postWorkersPath: null,
     }
   }
 }
 
 await activate()
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: StubOnlyCustomerGraphqlServerEngine,
 })
   .then(builder =>
@@ -71,6 +69,8 @@ GraphqlServerBuilder.createAsync({
   )
 ```
 
+- **post-worker も止めます。** post-worker はどちらのプールが解決したかに関係なく操作名で動くので、`postWorkersPath: null` がスタブの mutation から実際の処理を走らせないようにします
+- **ビルダーは通常のエントリと同じくアプリの `AppGraphqlServerBuilder` です。** このターゲットのエラーメッセージも入力値を伏せます(`/hor-graphql-server-engine`)
 - **通常のサーバーが動かすものは何も変わりません。** 既定の優先順位、通常のエントリ、pm2 の設定、本番のすべての経路はそのままで、どれもこのエントリを import しません。通常のサーバーが actual launch target です
 - **ポートは通常のサーバーが使わないもの**にし、通常のサーバーと同じく `127.0.0.1` に置きます
 - **このターゲットでは filter が 1 つも動きません。** エンジンは filter(アクセスチェックを含む)を actual のプールが名指す操作にだけ付けます。filter による拒否は actual のターゲットだけの証拠です

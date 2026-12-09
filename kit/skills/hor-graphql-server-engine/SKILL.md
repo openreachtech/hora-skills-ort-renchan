@@ -558,13 +558,11 @@ generateFilterHandler () {
 
 ## 5. Serving the stub alone, and subscriptions (Redis vs Local)
 
-- **One engine serves both resolver pools on its one endpoint.** `config` names
-  `actualResolversPath` and `stubResolversPath`; where both hold an operation the actual resolver
-  answers, and the filter runs only on operations the actual pool names.
+- **One engine serves both resolver pools on one endpoint**; the actual resolver wins where both
+  hold an operation, and the filter runs only on operations the actual pool names.
 - **The stub alone is served by the stub-only launch target**: a subclass of the usual engine whose
-  `config` sets `actualResolversPath: null`, started from an entry of its own (`server/stub-only.js`)
-  on a port the usual servers do not take. The stack handbook's `artifacts.md` ("Serving the stub
-  alone") gives the entry, and the usual server never imports it.
+  `config` sets `actualResolversPath: null` and `postWorkersPath: null` (a post-worker answers by
+  operation name, whichever pool resolved it), started from `server/stub-only.js` on its own port. The stack handbook's `artifacts.md` ("Serving the stub alone") gives the entry.
 - **Subscriptions PubSub**: when the Share hands the broker `redisOptions` ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)), progress/subscription events go through
   **Redis PubSub** (required when a separate process — e.g. the job daemon — publishes to
   subscribers, see `hor-renchan-job-bullmq` §4). When it is `null`, the
@@ -637,13 +635,13 @@ Two ways to run something *after* a resolver returns, both wired on the engine:
 ## 8. Wiring into `server/index.js`
 
 An engine does nothing until it is booted. `server/index.js` starts **one
-HTTP server per engine** with `GraphqlServerBuilder`, each on its own port:
+HTTP server per engine** with `AppGraphqlServerBuilder` ([error-masking](./references/error-masking.md)), each on its own port:
 
 ```js
 // Good: register the new engine — import it, build, and listen on a free port
 import PartnerGraphqlServerEngine from './graphql/PartnerGraphqlServerEngine.js'
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: PartnerGraphqlServerEngine,
 })
   .then(builder =>

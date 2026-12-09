@@ -44,10 +44,7 @@ The build asks for a **stub-only launch target** beside the **actual launch targ
 ```js
 import activate from '../sequelize/_.js'
 
-import {
-  GraphqlServerBuilder,
-} from '@openreachtech/renchan'
-
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
 import CustomerGraphqlServerEngine from './graphql/CustomerGraphqlServerEngine.js'
 
 class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
@@ -56,13 +53,14 @@ class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
     return {
       ...super.config,
       actualResolversPath: null,
+      postWorkersPath: null,
     }
   }
 }
 
 await activate()
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: StubOnlyCustomerGraphqlServerEngine,
 })
   .then(builder =>
@@ -71,6 +69,8 @@ GraphqlServerBuilder.createAsync({
   )
 ```
 
+- **Post-workers are off too.** A post-worker answers by operation name, whichever pool resolved it, so `postWorkersPath: null` keeps a stub mutation from running the real work behind it
+- **The builder is the app's `AppGraphqlServerBuilder`**, as in the usual entry, so the error messages of this target mask input values as well (`/hor-graphql-server-engine`)
 - **Nothing the usual server runs changes.** The default precedence, the usual entry, the pm2 config and every production path stay as they are, and none of them imports this entry. The usual server is the actual launch target
 - **The port is one the usual servers do not take**, on `127.0.0.1` like theirs
 - **No filter runs on this target.** An engine attaches its filters, the access check among them, only to operations the actual pool names. A refusal from a filter is evidence of the actual target alone
