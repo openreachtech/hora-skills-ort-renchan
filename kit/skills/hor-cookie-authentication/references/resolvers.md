@@ -251,6 +251,6 @@ async revokeSeries ({
 
 ## signUp
 
-Creates the actor together with its secret (email) and password hash. The profile fields are the app's own design; the auth-specific part is enciphering the password into the password-hash table (the same enciphering `verifiesPassword` compares against, [token-models](./token-models.md#encipher-is-the-projects-own-tool)). It may start a session like `signIn`, or leave the actor to sign in afterward.
+Creates the actor together with its secret (email) and password hash. The profile fields are the app's own design; the auth-specific part is enciphering the password into the password-hash table (the same enciphering `verifiesPassword` compares against, [encipher](./encipher.md)). It may start a session like `signIn`, or leave the actor to sign in afterward.
 
 All four operations are public: they are listed in `schemasToSkipFiltering` ([auth-filter](./auth-filter.md)).

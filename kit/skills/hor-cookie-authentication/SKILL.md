@@ -26,6 +26,7 @@ You build this **per actor**, on top of the boilerplate's base classes — it is
 | --- | --- | --- |
 | Environment & config | Step-by-step setup: the `cookie` dependency, the `AUTH_*` env vars + facade, the per-actor cookie-name constant, and the engine's refresh-token cookie config | [environment](references/environment.md) |
 | Token & credential models | Per actor: the password-hash model and the access / refresh token models, with `sessionKey` rotation columns and the backup mixin | [token-models](references/token-models.md) |
+| Encipher | The project's own password hashing tool, and what an application that already hashes keeps instead | [encipher](references/encipher.md) |
 | Migrations | The create-table migrations for the credential and token tables | [migrations](references/migrations.md) |
 | Session clerk | `SessionClerk` — the injected orchestrator over the token tables (`saveSession` / `rotateSession` / `revokeSession` / `findRefreshToken`), returning throwable-save result objects | [session-clerk](references/session-clerk.md) |
 | Refresh-token cookie | The HttpOnly cookie clerk and reading / setting the cookie in the GraphQL context | [cookie-context](references/cookie-context.md) |
