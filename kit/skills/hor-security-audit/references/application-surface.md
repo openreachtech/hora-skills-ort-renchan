@@ -84,7 +84,13 @@ git grep -nE "stack|err\.stack|error\.stack|formatError|maskError|debug\s*:\s*tr
   server exposing `error.extensions.exception.stacktrace`, or an HTTP handler returning `err.stack` /
   the raw error message, is a leak. A production error formatter that maps to a safe message / code
   while logging detail server-side is correct.
+- **Input values written back.** `graphql` `16` writes a variable's whole value into the message
+  of a variable error (`Variable "$input" got invalid value { …, password: "…" }`), and a GraphQL
+  server returns it unless a `formatError` masks it. Send a mutation whose input carries one unknown
+  field, and read the message.
+- **FINDING (HIGH):** a credential or another secret input value appears in an error message.
+  Recommend masking the value in the server's `formatError` (`/hor-graphql-server-engine`).
 - **FINDING (MEDIUM):** stack traces / raw internal errors returned to clients in production.
   Recommend a production error formatter that returns a generic message + a correlation id, and logs
   the detail server-side.
-- **PASS:** production responses carry only safe, sanitized errors; detail is logged, not returned.
+- **PASS:** production responses carry only safe, sanitized errors and write back no input value; detail is logged, not returned.

@@ -24,13 +24,13 @@ get refreshTokenCookiePath () {
 }
 ```
 
-The engine supplies that config per audience — the cookie name differs per actor ([auth-filter](./auth-filter.md) for where it is set):
+The engine supplies that config per audience, and the cookie name differs per audience ([environment](./environment.md#4-cookie-name-constant-per-audience) for where it is set):
 
 ```js
 static buildRefreshTokenCookieConfig () {
   return {
     ...this.refreshTokenCookieConfig,
-    name: REFRESH_TOKEN_COOKIE.<ACTOR>.NAME,
+    name: REFRESH_TOKEN_COOKIE.<AUDIENCE>.NAME,
   }
 }
 ```

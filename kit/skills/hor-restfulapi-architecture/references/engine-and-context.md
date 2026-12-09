@@ -141,8 +141,15 @@ overriding `extractAccessToken()` ([credential-routes.md](./credential-routes.md
 
 ```js
 import {
+  Op,
+} from 'sequelize'
+
+import {
   BaseRestfulApiContext,
 } from '@openreachtech/renchan'
+
+import Member from '../../../sequelize/models/Member.js'
+import MemberAccessToken from '../../../sequelize/models/MemberAccessToken.js'
 
 export default class AppRestfulApiContext extends BaseRestfulApiContext {
   /**
@@ -163,10 +170,30 @@ export default class AppRestfulApiContext extends BaseRestfulApiContext {
     accessToken,
     requestedAt = new Date(),
   }) {
-    // look up the token → return the user entity, or null
+    if (!accessToken) {
+      return null
+    }
+
+    const accessTokenEntity = await MemberAccessToken.findOne({
+      where: {
+        accessToken,
+        expiredAt: {
+          [Op.gt]: requestedAt,
+        },
+      },
+      include: [
+        Member,
+      ],
+    })
+
+    return accessTokenEntity
+      ?.Member
+      ?? null
   }
 }
 ```
+
+**The lookup refuses a token at or past its `expiredAt`**, in the query itself. A row is not deleted when it expires, so a lookup by `accessToken` alone keeps opening the session after its lifetime ends. It returns the actor the token belongs to, never the token row, because the visa issuers read the actor as `userEntity`. `Member` stands for the app's own actor.
 
 The context is what `render()` receives as `context`. It exposes:
 

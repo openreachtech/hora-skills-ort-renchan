@@ -39,16 +39,13 @@ spec はすべての操作の種別(`query` / `mutation` / `subscription` / REST
 
 ビルドは **actual launch target** と並べて **stub-only launch target** を求めます。通常のサーバーは前者にはなれません。エンジンは静的な `config` から `actualResolversPath` と `stubResolversPath` の 2 つの resolver プールを読み、両方が同じ操作を持つときは actual の resolver が答えます(`@openreachtech/renchan` の `GraphqlResolversBuilder#buildResolverHash()`)。actual の実装ができた時点で、通常のサーバーはその操作に actual で答えます。
 
-**継ぎ目は `actualResolversPath: null` です。** config はこのフィールドを `string | null` と型付けしています。`null` ならエンジンは actual のプールを読み込まず、actual の resolver モジュールは 1 つも import されず、すべての操作がスタブのプールから答えます。このターゲットは専用のローカルなエントリから、frontend が呼ぶ GraphQL エンジンごとに 1 つのサブクラスで、通常のエントリがサーバーを起動するのと同じやり方で起動します:
+**継ぎ目は `actualResolversPath: null` です。** config はこのフィールドを `string | null` と型付けしています。`null` ならエンジンは actual のプールを読み込まず、actual の resolver モジュールは 1 つも import されず、すべての操作がスタブのプールから答えます。このターゲットは通常の `server/index.js` と並ぶ専用のエントリ `server/stub-only.js` から、frontend が呼ぶ GraphQL エンジンごとに 1 つのサブクラスで、通常のエントリがサーバーを起動するのと同じやり方で起動します:
 
 ```js
 import activate from '../sequelize/_.js'
 
-import {
-  GraphqlServerBuilder,
-} from '@openreachtech/renchan'
-
-import CustomerGraphqlServerEngine from '../server/graphql/CustomerGraphqlServerEngine.js'
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
+import CustomerGraphqlServerEngine from './graphql/CustomerGraphqlServerEngine.js'
 
 class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
   /** @override */
@@ -56,13 +53,14 @@ class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
     return {
       ...super.config,
       actualResolversPath: null,
+      postWorkersPath: null,
     }
   }
 }
 
 await activate()
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: StubOnlyCustomerGraphqlServerEngine,
 })
   .then(builder =>
@@ -71,6 +69,8 @@ GraphqlServerBuilder.createAsync({
   )
 ```
 
+- **名前付きの post-worker も止めます。** post-worker はどちらのプールが解決したかに関係なく操作名で動くので、`postWorkersPath: null` がスタブの mutation からその処理を走らせないようにします。エンジン自身の `defineOnResolved()` フックはここでも動くので、アプリがそこで実際の処理をしているなら、スタブのサブクラスはそれを何もしないものに上書きします
+- **ビルダーは通常のエントリと同じくアプリの `AppGraphqlServerBuilder` です。** このターゲットのエラーメッセージも入力値を伏せます(`/hor-graphql-server-engine`)
 - **通常のサーバーが動かすものは何も変わりません。** 既定の優先順位、通常のエントリ、pm2 の設定、本番のすべての経路はそのままで、どれもこのエントリを import しません。通常のサーバーが actual launch target です
 - **ポートは通常のサーバーが使わないもの**にし、通常のサーバーと同じく `127.0.0.1` に置きます
 - **このターゲットでは filter が 1 つも動きません。** エンジンは filter(アクセスチェックを含む)を actual のプールが名指す操作にだけ付けます。filter による拒否は actual のターゲットだけの証拠です

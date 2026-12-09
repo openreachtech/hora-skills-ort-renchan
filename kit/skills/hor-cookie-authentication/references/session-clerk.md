@@ -34,7 +34,7 @@ if (result.hasError()) {
 
 ## Rotation detects reuse
 
-Rotation spends the presented row guarded on `usedAt: null`, so presenting a spent row again updates nothing. The resolver reads `refreshTokenEntity.isUsed()` and treats a used row as a leak ([resolvers](./resolvers.md)). Revocation is keyed on `sessionKey`, so it takes down the whole series at once.
+Rotation spends the presented row with an update guarded on `usedAt: null` and `revokedAt: null`, so a row spent or revoked since the resolver read it updates nothing, and no pair is issued. `spendRefreshToken()` of `renchan-boilerplate` `1.19.8` guards on `usedAt: null` alone, so an app adds `revokedAt: null` to its `where` in its own `app/session/SessionClerk.js`. The resolver reads `refreshTokenEntity.isUsed()` and treats a used row as a leak ([resolvers](./resolvers.md)). Revocation is keyed on `sessionKey`, so it takes down the whole series at once.
 
 ## Transactions and seams
 

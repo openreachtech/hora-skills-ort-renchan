@@ -65,12 +65,12 @@ export default class UpdateArticleMutationResolver extends BaseMutationResolver 
       throw validationError
     }
 
-    const callback = this.generateTransactionCallback({
+    const transactionCallback = this.generateTransactionCallback({
       input,
       context,
     })
 
-    const article = await Article.beginTransaction(callback)
+    const article = await Article.beginTransaction(transactionCallback)
 
     return this.formatResponse({
       article,
@@ -210,7 +210,7 @@ export default class UpdateArticleMutationResolver extends BaseMutationResolver 
    write).
 2. **build** — `generateTransactionCallback({ input, context })` returns the closure; it does not
    run yet.
-3. **run** — `await <Model>.beginTransaction(callback)` executes the closure in one transaction and
+3. **run** — `await <Model>.beginTransaction(transactionCallback)` executes the closure in one transaction and
    returns its result.
 4. **format** — `return this.formatResponse({ ... })`.
 

@@ -21,7 +21,7 @@ import {
   BaseQueryResolver,
 } from '@openreachtech/renchan'
 
-import UsersInputValidator from '../../../../../../app/tools/Validator/forResolver/admin/queries/UsersInputValidator.js'
+import UsersInputValidator from '../../../../../../app/validator/forResolver/admin/queries/UsersInputValidator.js'
 
 import User from '../../../../../../sequelize/models/User.js'
 import UserProfile from '../../../../../../sequelize/models/UserProfile.js'

@@ -6,7 +6,7 @@ description: >
   develop against the API contract before the real backend exists. Use this skill
   whenever the user asks to add or edit a stub resolver (a class under
   server/graphql/resolvers/<audience>/stub/), wants "a fake API the frontend can call
-  now", or needs to migrate a finished stub into a real resolver under actual/.
+  now", or needs to write the real resolver under actual/ for a finished stub.
 ---
 
 # Stub API (schema-accurate stub resolvers)
@@ -16,10 +16,11 @@ schema-accurate data. They exist so the frontend can build against the API contr
 backend logic is still unwritten. A stub lives under
 `server/graphql/resolvers/<audience>/stub/{queries,mutations}/` (where `<audience>` is one of the
 app's audience folders, e.g. `customer` / `admin`); the matching real resolver later lives under
-`server/graphql/resolvers/<audience>/actual/…` with the **same class name and interface**.
+`server/graphql/resolvers/<audience>/actual/…` with the **same class name and interface**, and the
+stub stays beside it.
 
-The schema the stub must mirror is authored per `hor-graphql-schema`. The real implementation the stub
-is eventually replaced by is authored per `hor-query-resolver` / `hor-mutation-resolver`; this skill covers
+The schema the stub must mirror is authored per `hor-graphql-schema`. The real implementation that
+later answers in its place is authored per `hor-query-resolver` / `hor-mutation-resolver`; this skill covers
 only the stub itself and the hand-off to the real resolver.
 
 ## Grand principle: a stub returns hardcoded literals only — no logic of any kind
@@ -217,7 +218,7 @@ export default class CustomerBillingHistoriesQueryResolver extends BaseQueryReso
 
 Extend `BaseMutationResolver`. Same **`static get schema ()`**, plus a
 **`static get errorCodeHash ()`** that spreads `super.errorCodeHash`. Stubs keep the hash empty —
-real error codes are added during migration ([4](#4-migrating-a-stub-to-a-real-resolver)).
+real error codes are added to the actual resolver ([4](#4-writing-the-real-resolver-for-a-stub)).
 
 ```js
 import {
@@ -291,14 +292,24 @@ async resolve ({
 }
 ```
 
-## 4. Migrating a stub to a real resolver
+### Stubs of the cookie operations
 
-Preserve the interface, swap only the body. The frontend must not notice the switch except that
+A stub of `signIn`, `renewAccessToken` or `signOut` returns a literal of its result type
+(`{ accessToken: 'stub-access-token' }`, `{ isSignedOut: true }`) and **sets no cookie**, because
+setting one is logic. Against the stub alone, a renewal answers the same literal whether or not a
+sign-in came first, so the frontend exercises its cookie flow against the actual target only.
+
+## 4. Writing the real resolver for a stub
+
+Preserve the interface, write a new body. The frontend must not notice the switch except that
 the data becomes real.
 
-1. **Keep the class name, `static get schema ()`, and `static get errorCodeHash ()`.** Move the
-   file from `…/stub/…` to `…/actual/…`.
-2. **Fill `errorCodeHash` with real codes** (spread `super.errorCodeHash` first):
+1. **Keep the class name, `static get schema ()`, and `static get errorCodeHash ()`.** Copy the
+   file from `…/stub/…` to `…/actual/…`, and **leave the stub where it is.** The usual server
+   answers from the actual resolver, which wins where both pools hold an operation, and the
+   stub-only launch target (`/hor-graphql-server-engine` §5) keeps answering from the stub.
+2. **Fill the actual resolver's `errorCodeHash` with real codes** (spread `super.errorCodeHash`
+   first); the stub's stays empty:
 
    ```js
    /** @override */
@@ -327,4 +338,4 @@ the data becomes real.
 - [ ] Does a mutation stub define `static get errorCodeHash ()` spreading `super.errorCodeHash`, kept empty?
 - [ ] Paginated stub: ≥ 10 hardcoded records with unique values, page via `slice(offset, offset + limit)` (never `splice`), `totalRecords` = array `.length`?
 - [ ] Is input echoed back only where the schema result mirrors it (no transformation of input)?
-- [ ] When migrating: same class name / `schema` / `errorCodeHash` interface, file moved to `actual/`, real codes filled in, response shape unchanged?
+- [ ] When writing the real resolver: same class name / `schema` / `errorCodeHash` interface, file copied to `actual/` with the stub kept, real codes filled in, response shape unchanged?

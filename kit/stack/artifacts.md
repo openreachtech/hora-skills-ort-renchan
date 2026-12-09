@@ -39,16 +39,13 @@ A server whose only consumer lives in the same repository (a worker) needs no co
 
 The build asks for a **stub-only launch target** beside the **actual launch target**. The usual server cannot be the first. An engine reads two resolver pools from its static `config`, `actualResolversPath` and `stubResolversPath`, and where both hold an operation the actual resolver answers (`GraphqlResolversBuilder#buildResolverHash()` in `@openreachtech/renchan`). Once an actual implementation exists, the usual server answers that operation with it.
 
-**`actualResolversPath: null` is the seam.** The config types the field `string | null`. With `null` the engine never loads the actual pool, so no actual resolver module is imported and every operation answers from the stub pool. Start the target from a local entry of its own, one subclass per GraphQL engine the frontend calls, the way the usual entry starts its servers:
+**`actualResolversPath: null` is the seam.** The config types the field `string | null`. With `null` the engine never loads the actual pool, so no actual resolver module is imported and every operation answers from the stub pool. Start the target from an entry of its own, `server/stub-only.js` beside the usual `server/index.js`, with one subclass per GraphQL engine the frontend calls, the way the usual entry starts its servers:
 
 ```js
 import activate from '../sequelize/_.js'
 
-import {
-  GraphqlServerBuilder,
-} from '@openreachtech/renchan'
-
-import CustomerGraphqlServerEngine from '../server/graphql/CustomerGraphqlServerEngine.js'
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
+import CustomerGraphqlServerEngine from './graphql/CustomerGraphqlServerEngine.js'
 
 class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
   /** @override */
@@ -56,13 +53,14 @@ class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
     return {
       ...super.config,
       actualResolversPath: null,
+      postWorkersPath: null,
     }
   }
 }
 
 await activate()
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: StubOnlyCustomerGraphqlServerEngine,
 })
   .then(builder =>
@@ -71,6 +69,8 @@ GraphqlServerBuilder.createAsync({
   )
 ```
 
+- **Named post-workers are off too.** A post-worker answers by operation name, whichever pool resolved it, so `postWorkersPath: null` keeps a stub mutation from running the one behind it. The engine's own `defineOnResolved()` hook still runs here, so where the app does real work in it, the stub subclass overrides it to do nothing
+- **The builder is the app's `AppGraphqlServerBuilder`**, as in the usual entry, so the error messages of this target mask input values as well (`/hor-graphql-server-engine`)
 - **Nothing the usual server runs changes.** The default precedence, the usual entry, the pm2 config and every production path stay as they are, and none of them imports this entry. The usual server is the actual launch target
 - **The port is one the usual servers do not take**, on `127.0.0.1` like theirs
 - **No filter runs on this target.** An engine attaches its filters, the access check among them, only to operations the actual pool names. A refusal from a filter is evidence of the actual target alone

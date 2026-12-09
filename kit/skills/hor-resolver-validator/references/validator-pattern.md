@@ -191,11 +191,11 @@ static get errorCodeHash () {
   return {
     ...super.errorCodeHash,
 
-    InvalidKeyword: '400.C001.001',
-    InvalidOriginObjectCategoryId: '400.C001.002',
-    InvalidPaginationLimit: '400.C001.003',
-    InvalidPaginationOffset: '400.C001.004',
-    InvalidPaginationSort: '400.C001.005',
+    InvalidKeyword: '203.Q001.001',
+    InvalidOriginObjectCategoryId: '203.Q001.002',
+    InvalidPaginationLimit: '203.Q001.003',
+    InvalidPaginationOffset: '203.Q001.004',
+    InvalidPaginationSort: '203.Q001.005',
   }
 }
 

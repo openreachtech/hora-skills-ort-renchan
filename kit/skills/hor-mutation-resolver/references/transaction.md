@@ -2,7 +2,7 @@
 
 `generateTransactionCallback({ input, context })` is where the resolver's real work lives. It
 returns a single **`async transaction => { ... }`** closure that performs **every find and save for
-the request**, and it is run by `Model.beginTransaction(callback)`. This file covers the rules that
+the request**, and it is run by `Model.beginTransaction(transactionCallback)`. This file covers the rules that
 keep that closure correct.
 
 > Examples use a generic `Article` entity (with a `Tag` many-side and a nested `ArticleCategory`
@@ -15,13 +15,13 @@ closure to `beginTransaction`, which opens a managed transaction, invokes the cl
 `transaction`, commits on success, and rolls back if the closure throws.
 
 ```js
-const callback = this.generateTransactionCallback({
+const transactionCallback = this.generateTransactionCallback({
   input,
   context,
 })
 
 // opens the transaction, runs the callback, commits (or rolls back on throw)
-const article = await Article.beginTransaction(callback)
+const article = await Article.beginTransaction(transactionCallback)
 ```
 
 - Destructure `input` and `context` **in the parameter list** of `generateTransactionCallback` so
@@ -178,7 +178,7 @@ cache, notifying another system — runs in `resolve()` **after** `beginTransact
 inside the closure. It reads the returned entity and does its own work.
 
 ```js
-const article = await Article.beginTransaction(callback)
+const article = await Article.beginTransaction(transactionCallback)
 
 // after commit: propagate the persisted row to the read side
 await this.refreshReadModel({
