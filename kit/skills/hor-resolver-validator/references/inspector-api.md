@@ -31,6 +31,21 @@ ValueInspector            // presence checks
     └── IntegerValueInspector  // + integer / safe-integer checks
 ```
 
+## Strings
+
+No class of the package inspects a string, so a predicate checks one itself, and the limits go in
+`VALIDATION_LIMIT` (`constants/validationLimitConstants.cjs`) beside the pagination limits:
+
+```js
+isValidEmail () {
+  const email = this.input?.email
+
+  return typeof email === 'string'
+    && email.length > 0
+    && email.length <= VALIDATION_LIMIT.EMAIL_LENGTH.MAX
+}
+```
+
 ## strict vs `*Like`
 
 Every number/integer check comes in two flavors:
