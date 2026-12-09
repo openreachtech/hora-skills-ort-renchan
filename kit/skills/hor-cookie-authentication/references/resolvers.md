@@ -149,6 +149,10 @@ async resolve ({
     now: context.now,
   })
 
+  if (result.hasRotationConflict()) {
+    throw this.errorHash.RefreshTokenRotationConflict.create()
+  }
+
   if (result.hasError()) {
     throw new Error(result.extractErrorMessage())
   }
@@ -195,29 +199,31 @@ The cookie is cleared only after the revocation committed, as `signOut` does. A 
 
 ### A failed rotation is not reuse
 
-`rotateSession()` reports an error when the guarded update spends nothing or the database fails. None of the causes shows a leak:
+`rotateSession()` reports an error when the guarded update spends nothing or the database fails. None of the causes shows a leak, and the resolver answers each with the code below:
 
-| Case | What happened |
-| :-- | :-- |
-| the database failed | the transaction rolled back, so the presented row is still unused |
-| another request spent the row first | two requests renewed with the same cookie at once, and the other one won |
-| the series was revoked after the read | a sign-out or a reuse elsewhere already ended the session |
+| Case | What happened | Answer |
+| :-- | :-- | :-- |
+| the database failed | the transaction rolled back, so the presented row is still unused | a plain `Error`, which the engine answers with its `Unknown` code in production |
+| another request spent the row first | two requests renewed with the same cookie at once, and the other one won | `RefreshTokenRotationConflict` |
+| the series was revoked after the read | a sign-out or a reuse elsewhere already ended the session | `RefreshTokenRotationConflict` |
 
-So a failed rotation throws a plain `Error`, which the engine answers with its `Unknown` code in production, and it touches neither the series nor the cookie:
+`result.hasRotationConflict()` is true for the last two, because the update spent nothing ([session-clerk](./session-clerk.md#rotation-detects-reuse)). The clerk cannot tell them apart without reading the row again, and the frontend need not: one more renewal ends in a fresh pair after a lost race, and in `Unauthenticated` after a revocation ([error-codes](./error-codes.md)).
 
-- **Revoking the series here would end a healthy session** on a database hiccup.
+A failed rotation touches neither the series nor the cookie, whichever code it ends in:
+
+- **Revoking the series here would end a healthy session** on a database hiccup or a lost race.
 - **Clearing the cookie here would erase the winner's cookie.** The browser keeps one cookie per name, and the request that won has already set the next one.
 
 ### Two tabs renewing at once
 
-Two tabs that present the same cookie end in one of these ways today, decided by when the second one reads the row and by which path of the frontend sent it:
+Two tabs that present the same cookie end in one of these ways, decided by when the second one reads the row:
 
 - **It reads the row after the first one committed.** It presents a spent token, `isUsed()` is true, and the series is revoked with `RefreshTokenReused`. This stays a hard sign-out by decision: nothing on the server tells a second tab from a replay, so letting it through would give up reuse detection.
-- **It reads the row before the first one committed.** Its rotation spends nothing and it receives the plain `Error`. What follows depends on the path of the frontend of [[hof-cookie-authentication]] that renewed:
-  - **A page load**, through the route gateway: the losing tab is sent to sign-in and nothing is revoked, so the winner's session stays valid.
-  - **A request the runner heals**: the runner treats the failed renewal as the end of the session and calls `revokeSession()`, which revokes the series for both tabs.
+- **It reads the row before the first one committed.** Its rotation spends nothing and it receives `RefreshTokenRotationConflict`, with the series and the cookie untouched. A frontend that renews once more after the winner's cookie has landed gets its own fresh pair, and the winner's session stays valid.
 
-A client that sends one renewal at a time across its tabs avoids both.
+The retry after a conflict is where the first case can return. A retry sent while the browser still holds the cookie both tabs presented reads the spent row, and the server answers it as reuse and revokes the series for both tabs. So the frontend of [[hof-cookie-authentication]] treats the conflict as a renewal to repeat once, after the winning renewal's response has set the next cookie, and never as the end of the session. A frontend that does not know the code falls back to its handling of any failed renewal.
+
+A client that sends one renewal at a time across its tabs avoids all of these.
 
 ## signOut
 
