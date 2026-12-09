@@ -560,8 +560,7 @@ generateFilterHandler () {
 
 - **One engine serves both resolver pools on its one endpoint.** `config` names
   `actualResolversPath` and `stubResolversPath`; where both hold an operation the actual resolver
-  answers, and the filter runs only on operations the actual pool names. There is no stub engine,
-  no `…-stub` endpoint, and no filter emptied for the stub.
+  answers, and the filter runs only on operations the actual pool names.
 - **The stub alone is served by the stub-only launch target**: a subclass of the usual engine whose
   `config` sets `actualResolversPath: null`, started from an entry of its own (`server/stub-only.js`)
   on a port the usual servers do not take. The stack handbook's `artifacts.md` ("Serving the stub
@@ -591,8 +590,8 @@ The remaining overrides are cross-cutting endpoint policy:
   `Unauthorized`, `DeniedSchemaPermission`, `Database`, `Unknown`, `ConcreteMemberNotFound`) to this
   app's numeric codes. Inherit from the app base; the engine's `this.errorHash` (used in §4) is built
   from it.
-- **`passesThoughError()`** (default: true in pre-production) lets raw errors through outside
-  production and maps them to `errorHash` codes in production — do not disable error mapping in prod.
+- **`passesThoughError()`** (true in pre-production) maps errors to `errorHash` codes in production
+  only; keep it. A variable error skips it and echoes the input, so mask it ([error-masking](./references/error-masking.md)).
 
 ```js
 // Good: each engine declares its middleware, CORS first through ExpressMiddleware
