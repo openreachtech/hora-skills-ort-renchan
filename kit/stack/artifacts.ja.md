@@ -69,7 +69,7 @@ AppGraphqlServerBuilder.createAsync({
   )
 ```
 
-- **post-worker も止めます。** post-worker はどちらのプールが解決したかに関係なく操作名で動くので、`postWorkersPath: null` がスタブの mutation から実際の処理を走らせないようにします
+- **名前付きの post-worker も止めます。** post-worker はどちらのプールが解決したかに関係なく操作名で動くので、`postWorkersPath: null` がスタブの mutation からその処理を走らせないようにします。エンジン自身の `defineOnResolved()` フックはここでも動くので、アプリがそこで実際の処理をしているなら、スタブのサブクラスはそれを何もしないものに上書きします
 - **ビルダーは通常のエントリと同じくアプリの `AppGraphqlServerBuilder` です。** このターゲットのエラーメッセージも入力値を伏せます(`/hor-graphql-server-engine`)
 - **通常のサーバーが動かすものは何も変わりません。** 既定の優先順位、通常のエントリ、pm2 の設定、本番のすべての経路はそのままで、どれもこのエントリを import しません。通常のサーバーが actual launch target です
 - **ポートは通常のサーバーが使わないもの**にし、通常のサーバーと同じく `127.0.0.1` に置きます

@@ -69,7 +69,7 @@ AppGraphqlServerBuilder.createAsync({
   )
 ```
 
-- **Post-workers are off too.** A post-worker answers by operation name, whichever pool resolved it, so `postWorkersPath: null` keeps a stub mutation from running the real work behind it
+- **Named post-workers are off too.** A post-worker answers by operation name, whichever pool resolved it, so `postWorkersPath: null` keeps a stub mutation from running the one behind it. The engine's own `defineOnResolved()` hook still runs here, so where the app does real work in it, the stub subclass overrides it to do nothing
 - **The builder is the app's `AppGraphqlServerBuilder`**, as in the usual entry, so the error messages of this target mask input values as well (`/hor-graphql-server-engine`)
 - **Nothing the usual server runs changes.** The default precedence, the usual entry, the pm2 config and every production path stay as they are, and none of them imports this entry. The usual server is the actual launch target
 - **The port is one the usual servers do not take**, on `127.0.0.1` like theirs

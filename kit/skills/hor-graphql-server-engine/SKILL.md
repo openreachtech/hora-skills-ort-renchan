@@ -561,8 +561,8 @@ generateFilterHandler () {
 - **One engine serves both resolver pools on one endpoint**; the actual resolver wins where both
   hold an operation, and the filter runs only on operations the actual pool names.
 - **The stub alone is served by the stub-only launch target**: a subclass of the usual engine whose
-  `config` sets `actualResolversPath: null` and `postWorkersPath: null` (a post-worker answers by
-  operation name, whichever pool resolved it), started from `server/stub-only.js` on its own port. The stack handbook's `artifacts.md` ("Serving the stub alone") gives the entry.
+  `config` sets `actualResolversPath: null` and `postWorkersPath: null` (post-workers run by operation
+  name, whatever pool resolved it), started from `server/stub-only.js` on its own port. The handbook's `artifacts.md` ("Serving the stub alone") gives the entry.
 - **Subscriptions PubSub**: when the Share hands the broker `redisOptions` ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)), progress/subscription events go through
   **Redis PubSub** (required when a separate process — e.g. the job daemon — publishes to
   subscribers, see `hor-renchan-job-bullmq` §4). When it is `null`, the
@@ -638,7 +638,8 @@ An engine does nothing until it is booted. `server/index.js` starts **one
 HTTP server per engine** with `AppGraphqlServerBuilder` ([error-masking](./references/error-masking.md)), each on its own port:
 
 ```js
-// Good: register the new engine — import it, build, and listen on a free port
+// Good: register the new engine — import, build, listen on a free port
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
 import PartnerGraphqlServerEngine from './graphql/PartnerGraphqlServerEngine.js'
 
 AppGraphqlServerBuilder.createAsync({
@@ -650,7 +651,7 @@ AppGraphqlServerBuilder.createAsync({
   )
 ```
 
-An endpoint → port layout looks like this (roles, paths, and ports are illustrative — use your own):
+An endpoint → port layout looks like this (roles, paths and ports are illustrative):
 
 | Engine | `graphqlEndpoint` | Port (example) |
 | --- | --- | --- |
@@ -838,7 +839,7 @@ composeServerHookHash () {
 - [ ] CORS mounts through the endpoint's own `CorsExpressMiddleware` derived class, the Share keeps no CORS collection, and `collectMiddleware()` never reaches through the Share ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)).
 - [ ] Only the Share imports `env`; the Share holds created instances and runs no logic, and each `create~` method returns an instance of a singular-noun class ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)).
 - [ ] `schemasToSkipFiltering` lists **only genuinely public** operations; the filter runs the four-step visa gate; **no real work** in the filter ([§4](#4-authentication-schemastoskipfiltering--generatefilterhandler)).
-- [ ] The stub alone is served by the stub-only launch target (`actualResolversPath: null`), never by a stub engine with an emptied filter ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
+- [ ] The stub alone is served by the stub-only launch target, never by a stub engine ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
 - [ ] Redis PubSub enabled on endpoints whose subscriptions are published by **another process** ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
 - [ ] `postWorkersPath` set when the endpoint needs post-workers (`null` disables them) ([§7](#7-post-resolve-hooks-defineonresolved--postworkerspath)).
 - [ ] Engine **registered in `server/index.js`** with a unique port ([§8](#8-wiring-into-serverindexjs)).

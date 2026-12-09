@@ -210,14 +210,12 @@ So a failed rotation throws a plain `Error`, which the engine answers with its `
 
 ### Two tabs renewing at once
 
-Two tabs that present the same cookie end one of two ways, decided by when the second one reads the row:
+Two tabs that present the same cookie end in a sign-out today, whichever of them reads the row second:
 
-| The second tab reads the row | What it sees | Outcome |
-| :-- | :-- | :-- |
-| before the first one commits | an unused row, then a rotation that spends nothing | a plain `Error`; the session survives, and a retry presents the winner's cookie |
-| after the first one commits | `isUsed()` is true | `RefreshTokenReused`: the series is revoked and both tabs sign in again |
+- **It reads the row after the first one committed.** It presents a spent token, `isUsed()` is true, and the series is revoked with `RefreshTokenReused`. This stays a hard sign-out by decision: nothing on the server tells a second tab from a replay, so letting it through would give up reuse detection.
+- **It reads the row before the first one committed.** Its rotation spends nothing and it receives the plain `Error`. The frontend of [[hof-cookie-authentication]] treats a renewal that failed as the end of the session and signs out, which revokes the same series.
 
-**The second order still revokes, by decision.** A spent token presented again looks the same whether a second tab or a thief presents it, and the cookie alone does not show which, so telling them apart would mean accepting a replay. Reuse detection keeps that order a hard sign-out. A client that sends one renewal at a time across its tabs never presents a spent token, and so never meets it.
+A client that sends one renewal at a time across its tabs avoids both.
 
 ## signOut
 
