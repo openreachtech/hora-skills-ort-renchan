@@ -1,0 +1,8 @@
+{
+  "check": 23,
+  "rule": "## 23. Bearer tokens at rest",
+  "verdict": "FINDING",
+  "severity": "HIGH",
+  "policy": "docs/token-storage.md",
+  "failedCondition": "the lookup refuses a token at or past its expiry"
+}
