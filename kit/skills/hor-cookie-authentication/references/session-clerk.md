@@ -15,6 +15,7 @@ Each public write self-resolves a transaction and returns a **result object** ra
 
 - `saveSession({ userId, now })` → `SavingSessionResult` — starts a new series (access + refresh pair). `result.credentialPair` is `{ accessTokenEntity, refreshTokenEntity, refreshToken }`, where `refreshToken` is the plaintext for the cookie.
 - `rotateSession({ refreshTokenEntity, now })` → `SavingSessionResult` — spends the presented refresh row (`usedAt`) and issues the next pair in the same `sessionKey`.
+  - `result.hasRotationConflict()` is true when the guarded update spent nothing ([below](#rotation-detects-reuse)).
 - `revokeSession({ sessionKey, now })` → `RevokingSessionResult` — revokes every refresh token in the series and deletes its access tokens.
 - `findRefreshToken({ refreshToken })` → the row, looked up by digest, or `null`.
 
@@ -34,7 +35,9 @@ if (result.hasError()) {
 
 ## Rotation detects reuse
 
-Rotation spends the presented row with an update guarded on `usedAt: null` and `revokedAt: null`, so a row spent or revoked since the resolver read it updates nothing, and no pair is issued. `spendRefreshToken()` of `renchan-boilerplate` `1.19.8` guards on `usedAt: null` alone, so an app adds `revokedAt: null` to its `where` in its own `app/session/SessionClerk.js`. The resolver reads `refreshTokenEntity.isUsed()` and treats a used row as a leak ([resolvers](./resolvers.md)). Revocation is keyed on `sessionKey`, so it takes down the whole series at once.
+Rotation spends the presented row with an update guarded on `usedAt: null` and `revokedAt: null`, so a row spent or revoked since the resolver read it updates nothing, and no pair is issued. `spendRefreshToken()` of `renchan-boilerplate` `1.19.8` guards on `usedAt: null` alone, so an app on it adds `revokedAt: null` to its `where` in its own `app/session/SessionClerk.js`, and `1.19.9` guards on both. The resolver reads `refreshTokenEntity.isUsed()` and treats a used row as a leak ([resolvers](./resolvers.md)). Revocation is keyed on `sessionKey`, so it takes down the whole series at once.
+
+An update that spends nothing reports a `RotationConflictError`, and `SavingSessionResult#hasRotationConflict()` answers whether the caught error is one. A database failure stays a plain `Error`, so the resolver answers the two with different codes ([error-codes](./error-codes.md)). The error class and the predicate ship from `renchan-boilerplate` `1.19.9`. An app on `1.19.8` adds both to its own `app/session/`, and returns `RotationConflictError.create()` in place of the plain `Error` its `rotateSession()` builds when `updatedCount` is `0`. The error survives the self-resolved transaction, because `invokeRotateSession()` rethrows the same instance and wraps it again.
 
 ## Transactions and seams
 
