@@ -52,10 +52,15 @@ first.
 ```
 ### [HIGH|MEDIUM|LOW|INFO] <short title>   (check: <category>/<id>)
 - Location: <file:line, or scope e.g. "the ORM connection config, non-local environments">
+- Rule: <detail file> § <check number>, or `none written`
 - Evidence: <masked snippet or command output>
 - Risk: <why this is exploitable / what it exposes>
 - Recommendation: <what to change — DO NOT apply it>
 ```
+
+`Rule:` names the section whose text the finding breaks, such as `secrets.md § 23`. A concern no
+check here states is still reported, with `Rule: none written` and the severity its risk earns, and
+is never credited to a section it does not break.
 
 Severity guide: **HIGH** = exploitable now / secret exposed / unauthenticated sensitive access.
 **MEDIUM** = weakens the security posture (no transport encryption, weak config, unrestricted upload
