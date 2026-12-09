@@ -35,6 +35,8 @@ layout — detect it.
    one-line reason). A gap must never look like "not applicable".
 5. **Detect, don't assume.** Before running a check, confirm which tools the project uses and where
    the relevant code lives. If a check's subject does not exist in this project, mark it `N/A`.
+6. **Never record a finding as accepted.** Report it with its evidence. A person decides whether to
+   live with it, and that decision is recorded outside this audit.
 
 ## How to run
 
