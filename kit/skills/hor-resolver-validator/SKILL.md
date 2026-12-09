@@ -138,6 +138,10 @@ createIntegerValueInspector ({
   e.g. `if (!keyword) { return true }` before `return typeof keyword === 'string'`.
 - The `*Like` methods accept numeric **strings**, which is what you want at the GraphQL boundary;
   there is no `isPositiveInteger`, so compose it ([inspector-api.md](./references/inspector-api.md)).
+- **The module has no string inspector.** A string field is checked in its predicate: its type, its
+  emptiness and its length against a limit of `VALIDATION_LIMIT` in
+  `constants/validationLimitConstants.cjs`, where the boilerplate keeps the pagination limits
+  ([inspector-api.md](./references/inspector-api.md#strings)).
 
 ## Error hash & resolver wiring
 
@@ -149,11 +153,11 @@ static get errorCodeHash () {
   return {
     ...super.errorCodeHash,
 
-    InvalidKeyword: '400.C001.001',
-    InvalidOriginObjectCategoryId: '400.C001.002',
-    InvalidPaginationLimit: '400.C001.003',
-    InvalidPaginationOffset: '400.C001.004',
-    InvalidPaginationSort: '400.C001.005',
+    InvalidKeyword: '203.Q001.001',
+    InvalidOriginObjectCategoryId: '203.Q001.002',
+    InvalidPaginationLimit: '203.Q001.003',
+    InvalidPaginationOffset: '203.Q001.004',
+    InvalidPaginationSort: '203.Q001.005',
   }
 }
 

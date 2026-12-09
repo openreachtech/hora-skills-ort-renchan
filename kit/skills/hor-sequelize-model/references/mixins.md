@@ -136,8 +136,10 @@ export default class CustomerOrder extends BaseAppRenchanModel {
 }
 ```
 
-- The backup table (`CustomerOrdersBk`) side is an ordinary model holding the body's business
-  attributes plus a save time (`savedAt`). Because its name clashes with the pluralized inference
+- The backup table (`CustomerOrdersBk`) side is an ordinary model declaring the same attributes
+  the mixin copies. The mixin adds no attribute of its own, so the save time (`savedAt`) is an
+  attribute of the **body**, set on every save, and the copy carries it across. The copy holds no
+  `id` of the body row. Because its name clashes with the pluralized inference
   of the class name, it declares `tableName`
   ([default-methods.md](./default-methods.md#when-to-add-tablename)).
 

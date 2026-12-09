@@ -31,7 +31,7 @@ same `resolve()` flow:
 ```
 resolve() ─┬─▶ validateInput()               → throw the InvalidXxx error, or continue
            ├─▶ generateTransactionCallback()  → a `async transaction => {...}` closure
-           ├─▶ Model.beginTransaction(callback)→ run every find + save in ONE transaction
+           ├─▶ Model.beginTransaction()       → run every find + save in ONE transaction
            └─▶ formatResponse()               → shape the result (usually just an id)
 ```
 
@@ -112,12 +112,12 @@ async resolve ({
     throw validationError
   }
 
-  const callback = this.generateTransactionCallback({
+  const transactionCallback = this.generateTransactionCallback({
     input,
     context,
   })
 
-  const article = await Article.beginTransaction(callback)
+  const article = await Article.beginTransaction(transactionCallback)
 
   return this.formatResponse({
     article,
@@ -180,7 +180,7 @@ the transaction rolls back. Which category each error falls into, and the wiring
 
 `generateTransactionCallback({ input, context })` returns an **`async transaction => { ... }`**
 closure that holds **every find and save for the request**. It is handed to
-`Model.beginTransaction(callback)`, which opens a managed transaction and passes it in. Pass that
+`Model.beginTransaction(transactionCallback)`, which opens a managed transaction and passes it in. Pass that
 `transaction` to **every** query inside.
 
 ```js

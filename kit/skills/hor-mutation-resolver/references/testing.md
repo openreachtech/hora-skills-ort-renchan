@@ -57,7 +57,7 @@ describe('CreateArticleMutationResolver', () => {
 ## What goes in `tests/_orders/` (writes)
 
 The members that actually persist — **`#generateTransactionCallback()`** (run through
-`Model.beginTransaction(callback)`) and **`#resolve()`** (the full flow) — go under the category of
+`Model.beginTransaction(transactionCallback)`) and **`#resolve()`** (the full flow) — go under the category of
 the **model the resolver writes to**:
 
 ```
@@ -84,10 +84,10 @@ describe('CreateArticleMutationResolver', () => {
     }) => {
       const resolver = CreateArticleMutationResolver.create()
 
-      const callback = resolver.generateTransactionCallback(params)
+      const transactionCallback = resolver.generateTransactionCallback(params)
 
       // real write
-      const actual = await Article.beginTransaction(callback)
+      const actual = await Article.beginTransaction(transactionCallback)
 
       expect(actual)
         .toEqual(expected)

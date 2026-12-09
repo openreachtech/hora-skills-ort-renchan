@@ -4,7 +4,7 @@ description: >
   Implement and wire a GraphQL server engine, the per-endpoint *GraphqlServerEngine class under
   server/graphql/ that declares one endpoint's routing, Share and Context DI, auth filter,
   middleware, scalars, error codes and WebSocket server, and decide what the engine and its Share
-  may hold and who reads env. Use whenever the user adds a GraphQL endpoint, pairs a stub engine,
+  may hold and who reads env. Use whenever the user adds a GraphQL endpoint, serves the stub alone,
   changes its auth policy or credential route, enables Redis PubSub, or limits its WebSocket server.
 ---
 
@@ -94,8 +94,8 @@ and overrides only what is endpoint-specific.**
   `express.urlencoded` `verify` callback writes `req['rawBody']` under
   `// eslint-disable-next-line no-param-reassign`, and the lint config allows that directive only in
   the engine files ([§6](#6-middleware-scalars-error-codes)).
-- Prefer having the app base hold the shared middleware classes + error codes and every engine — **stub** and
-  **actual** — extend it. If some engines still extend the framework base directly and repeat those
+- Prefer having the app base hold the shared middleware classes + error codes and every engine
+  extend it. If some engines still extend the framework base directly and repeat those
   members, migrate them to the app base when you next touch an engine so the shared settings live in
   one place.
 
@@ -134,7 +134,7 @@ export default class PartnerGraphqlServerEngine extends BaseAppGraphqlServerEngi
 | `stubResolversPath` | Directory of stub resolvers (`.../resolvers/<role>/stub/`), or `null`. |
 | `postWorkersPath` | Directory of post-workers, or `null` when unused ([§7](#7-post-resolve-hooks-defineonresolved--postworkerspath)). |
 | `graphqlServer?` | Settings of the WebSocket server mounted on the endpoint: `skipsWebSocket` and `connectionInitWaitTimeout` ([§9](#9-the-websocket-server-composeserverhookhash--graphqlserver)). |
-| `redisOptions?` | Redis connection for subscription PubSub, read by the subscription broker. The engine leaves it out; the Share adds it from `env` when it creates the broker ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)). `null` → in-process `LocalPubSub` ([§5](#5-stub-vs-actual-engines-and-subscriptions-redis-vs-local)). |
+| `redisOptions?` | Redis connection for subscription PubSub, read by the subscription broker. The engine leaves it out; the Share adds it from `env` when it creates the broker ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)). `null` → in-process `LocalPubSub` ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)). |
 
 ```js
 // Good: config is a pure routing declaration with paths via rootPath.to(), and no env import
@@ -549,27 +549,20 @@ generateFilterHandler () {
   business queries or mutate state.
 
 ```js
-// Avoid: an empty filter on a NON-stub engine — disables auth for the whole endpoint
+// Avoid: an empty filter — disables auth for the whole endpoint
 /** @override */
 generateFilterHandler () {
-  return async () => {} // every operation now unauthenticated. Only stub engines may do this (§5).
+  return async () => {} // every operation now unauthenticated; the stub needs no such filter (§5)
 }
 ```
 
-## 5. Stub vs actual engines (and subscriptions: Redis vs Local)
+## 5. Serving the stub alone, and subscriptions (Redis vs Local)
 
-Each role is served by **two** engines on **two ports**:
-
-| Kind | Extends | Resolvers | Auth filter | Purpose |
-| --- | --- | --- | --- | --- |
-| **actual** | (app base) | `actualResolversPath` → real resolvers | the real four-step gate | production behavior |
-| **stub** | app base | `actualResolversPath` **points at the stub dir** | `generateFilterHandler` returns a **noop** | frontend/dev fixtures without auth |
-
-- A stub engine is a thin copy with a different `graphqlEndpoint` (`…-stub`), its
-  `actualResolversPath` set to the **stub** resolver directory, and an **auth-disabled** filter
-  (`return async () => {}`, `schemasToSkipFiltering: []`). It exists so the frontend can develop
-  against canned data. **Auth-off is acceptable only because a stub serves fake data on a separate
-  port** — never ship a stub engine's config on a real endpoint.
+- **One engine serves both resolver pools on one endpoint**; the actual resolver wins where both
+  hold an operation, and the filter runs only on operations the actual pool names.
+- **The stub alone is served by the stub-only launch target**: a subclass of the usual engine whose
+  `config` sets `actualResolversPath: null` and `postWorkersPath: null` (post-workers run by operation
+  name, any pool resolved it), started from `server/stub-only.js` on its own port. The handbook's `artifacts.md` ("Serving the stub alone") gives the entry.
 - **Subscriptions PubSub**: when the Share hands the broker `redisOptions` ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)), progress/subscription events go through
   **Redis PubSub** (required when a separate process — e.g. the job daemon — publishes to
   subscribers, see `hor-renchan-job-bullmq` §4). When it is `null`, the
@@ -595,8 +588,8 @@ The remaining overrides are cross-cutting endpoint policy:
   `Unauthorized`, `DeniedSchemaPermission`, `Database`, `Unknown`, `ConcreteMemberNotFound`) to this
   app's numeric codes. Inherit from the app base; the engine's `this.errorHash` (used in §4) is built
   from it.
-- **`passesThoughError()`** (default: true in pre-production) lets raw errors through outside
-  production and maps them to `errorHash` codes in production — do not disable error mapping in prod.
+- **`passesThoughError()`** (true in pre-production) maps errors to `errorHash` codes in production
+  only; keep it. A variable error skips it and echoes the input, so mask it ([error-masking](./references/error-masking.md)).
 
 ```js
 // Good: each engine declares its middleware, CORS first through ExpressMiddleware
@@ -642,13 +635,14 @@ Two ways to run something *after* a resolver returns, both wired on the engine:
 ## 8. Wiring into `server/index.js`
 
 An engine does nothing until it is booted. `server/index.js` starts **one
-HTTP server per engine** with `GraphqlServerBuilder`, each on its own port:
+HTTP server per engine** with `AppGraphqlServerBuilder` ([error-masking](./references/error-masking.md)), each on its own port:
 
 ```js
-// Good: register the new engine — import it, build, and listen on a free port
+// Good: register the new engine — import, build, listen on a free port
+import AppGraphqlServerBuilder from './graphql/AppGraphqlServerBuilder.js'
 import PartnerGraphqlServerEngine from './graphql/PartnerGraphqlServerEngine.js'
 
-GraphqlServerBuilder.createAsync({
+AppGraphqlServerBuilder.createAsync({
   Engine: PartnerGraphqlServerEngine,
 })
   .then(builder =>
@@ -657,14 +651,12 @@ GraphqlServerBuilder.createAsync({
   )
 ```
 
-An endpoint → port layout looks like this (roles, paths, and ports are illustrative — use your own):
+An endpoint → port layout looks like this (roles, paths and ports are illustrative):
 
 | Engine | `graphqlEndpoint` | Port (example) |
 | --- | --- | --- |
 | `CustomerGraphqlServerEngine` | `/graphql-customer` | 4000 |
-| `StubCustomerGraphqlServerEngine` | `/graphql-customer-stub` | 4001 |
 | `AdminGraphqlServerEngine` | `/graphql-admin` | 4100 |
-| `StubAdminGraphqlServerEngine` | `/graphql-admin-stub` | 4101 |
 
 - `createAsync({ Engine })` calls the engine's `createAsync`, which builds the `Share`
   (`Share.createAsync({ config })`) and constructs the engine; `buildHttpServer().listen(port)` mounts
@@ -672,7 +664,7 @@ An endpoint → port layout looks like this (roles, paths, and ports are illustr
   engine is dead code.
 - **Pick a unique port** not already used by another engine (including any non-GraphQL engine, such
   as a REST server).
-- Pair the actual engine with its stub engine here too (both get their own `createAsync` + `listen`).
+- The stub-only launch target is not registered here; its own entry starts it ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
 
 ## 9. The WebSocket server: `composeServerHookHash()` + `graphqlServer`
 
@@ -847,8 +839,8 @@ composeServerHookHash () {
 - [ ] CORS mounts through the endpoint's own `CorsExpressMiddleware` derived class, the Share keeps no CORS collection, and `collectMiddleware()` never reaches through the Share ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)).
 - [ ] Only the Share imports `env`; the Share holds created instances and runs no logic, and each `create~` method returns an instance of a singular-noun class ([§3](#3-share-and-context--the-di-the-engine-hands-to-every-resolver)).
 - [ ] `schemasToSkipFiltering` lists **only genuinely public** operations; the filter runs the four-step visa gate; **no real work** in the filter ([§4](#4-authentication-schemastoskipfiltering--generatefilterhandler)).
-- [ ] A **stub** engine (if added) points `actualResolversPath` at the stub dir and uses a **noop** filter — and never leaks that config onto a real endpoint ([§5](#5-stub-vs-actual-engines-and-subscriptions-redis-vs-local)).
-- [ ] Redis PubSub enabled on endpoints whose subscriptions are published by **another process** ([§5](#5-stub-vs-actual-engines-and-subscriptions-redis-vs-local)).
+- [ ] The stub alone is served by the stub-only launch target, never by an emptied filter ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
+- [ ] Redis PubSub enabled on endpoints whose subscriptions are published by **another process** ([§5](#5-serving-the-stub-alone-and-subscriptions-redis-vs-local)).
 - [ ] `postWorkersPath` set when the endpoint needs post-workers (`null` disables them) ([§7](#7-post-resolve-hooks-defineonresolved--postworkerspath)).
 - [ ] Engine **registered in `server/index.js`** with a unique port ([§8](#8-wiring-into-serverindexjs)).
 - [ ] An endpoint's `onConnect` refuses an `Origin` outside the list its `CorsExpressMiddleware` derived class reads, and the engine imports no `env` for it ([§9](#9-the-websocket-server-composeserverhookhash--graphqlserver)).
