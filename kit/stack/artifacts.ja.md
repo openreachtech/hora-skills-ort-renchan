@@ -34,3 +34,45 @@ spec はすべての操作の種別(`query` / `mutation` / `subscription` / REST
 | GraphQL mutation | mutation resolver |
 | GraphQL subscription | subscription resolver |
 | REST | renderer そのもの |
+
+## スタブだけを配信する
+
+ビルドは **actual launch target** と並べて **stub-only launch target** を求めます。通常のサーバーは前者にはなれません。エンジンは静的な `config` から `actualResolversPath` と `stubResolversPath` の 2 つの resolver プールを読み、両方が同じ操作を持つときは actual の resolver が答えます(`@openreachtech/renchan` の `GraphqlResolversBuilder#buildResolverHash()`)。actual の実装ができた時点で、通常のサーバーはその操作に actual で答えます。
+
+**継ぎ目は `actualResolversPath: null` です。** config はこのフィールドを `string | null` と型付けしています。`null` ならエンジンは actual のプールを読み込まず、actual の resolver モジュールは 1 つも import されず、すべての操作がスタブのプールから答えます。このターゲットは専用のローカルなエントリから、frontend が呼ぶ GraphQL エンジンごとに 1 つのサブクラスで、通常のエントリがサーバーを起動するのと同じやり方で起動します:
+
+```js
+import activate from '../sequelize/_.js'
+
+import {
+  GraphqlServerBuilder,
+} from '@openreachtech/renchan'
+
+import CustomerGraphqlServerEngine from '../server/graphql/CustomerGraphqlServerEngine.js'
+
+class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
+  /** @override */
+  static get config () {
+    return {
+      ...super.config,
+      actualResolversPath: null,
+    }
+  }
+}
+
+await activate()
+
+GraphqlServerBuilder.createAsync({
+  Engine: StubOnlyCustomerGraphqlServerEngine,
+})
+  .then(builder =>
+    builder.buildHttpServer()
+      .listen(3910, '127.0.0.1')
+  )
+```
+
+- **通常のサーバーが動かすものは何も変わりません。** 既定の優先順位、通常のエントリ、pm2 の設定、本番のすべての経路はそのままで、どれもこのエントリを import しません。通常のサーバーが actual launch target です
+- **ポートは通常のサーバーが使わないもの**にし、通常のサーバーと同じく `127.0.0.1` に置きます
+- **このターゲットでは filter が 1 つも動きません。** エンジンは filter(アクセスチェックを含む)を actual のプールが名指す操作にだけ付けます。filter による拒否は actual のターゲットだけの証拠です
+- **REST の renderer にはスタブのプールがありません。** このターゲットが配信するのは GraphQL の操作だけです
+- **どの実装が答えたかを確かめ、答えたことだけで済ませません。** 両方のプールが持つ操作を両方のターゲットに尋ね、このターゲットからはスタブのリテラルを期待します

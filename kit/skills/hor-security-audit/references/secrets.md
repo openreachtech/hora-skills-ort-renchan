@@ -1,8 +1,8 @@
-# Secrets (checks 12–15)
+# Secrets (checks 12–15 and 23)
 
-`.gitignore` coverage of env files, secrets in committed env files, hardcoded secrets in code, and
-plaintext passwords in seed / fixture data. Referenced from [SKILL.md](../SKILL.md). **Mask every
-secret value in the report.**
+`.gitignore` coverage of env files, secrets in committed env files, hardcoded secrets in code,
+plaintext passwords in seed / fixture data, and bearer tokens stored at rest. Referenced from
+[SKILL.md](../SKILL.md). **Mask every secret value in the report.**
 
 ## 12. Production-facing env files covered by `.gitignore`
 
@@ -98,7 +98,8 @@ git grep -nE "AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AK
 ## 15. No plaintext passwords / secrets in seed / fixture data
 
 Seed / fixture data that provisions accounts or reference data must not contain plaintext passwords
-or secrets. Distinguish two cases:
+or secrets. This check reads seed and fixture data only; the tokens an application writes while it
+runs are check 23. Distinguish two cases:
 
 - **Production / master seed data** (data that ships to real environments) must contain **no**
   credentials at all — production accounts are provisioned out-of-band, not seeded.
@@ -119,3 +120,68 @@ git grep -nE "hash|bcrypt|argon2|scrypt|pbkdf2|password_hash" -- '*seed*' '*fixt
 - **FINDING (MEDIUM):** a dev / test fixture stores a plaintext password that reaches the datastore
   unhashed.
 - **PASS:** production seeds hold only non-secret reference data; dev fixtures hash any password.
+
+## 23. Bearer tokens at rest are digests, or short-lived under a written policy
+
+A bearer token is any value that authenticates whoever presents it: a refresh token, an access
+token, an API key, a password-reset, invitation or remember-me token. Whoever reads the table that
+stores one as issued holds every session or action it still opens. This check reads the tokens an
+application writes while it runs; seed and fixture data is check 15.
+
+**A long-lived or reusable bearer token is stored only as a digest**, and found by the digest of
+the presented value. A refresh token, an API key, and a reset, invitation or remember-me token are
+all of this kind.
+
+**A short-lived access token may be stored as issued**, as its own lookup key, only while every
+condition below holds. Each one is shown with evidence (`file:line`), never assumed:
+
+1. a person's decision written in the repository states the policy
+2. its lifetime is fixed in code at no more than 15 minutes, never read from the environment
+3. the lookup refuses a token at or past its expiry
+4. revoking a session deletes its access tokens
+
+Where condition 3 holds, a row that has expired stays in the table and opens nothing, so deleting
+expired rows is not one of the conditions.
+
+**Classify every bearer token the project stores, and judge each on its own.** Each token that
+fails is a finding of its own, and the check passes only when every token passes.
+
+**What counts as a person's decision.**
+
+- **Text in the repository that a person decided**: the project's spec or its documents, or an
+  installed convention the project follows that states the policy (for a renchan backend,
+  `/hor-cookie-authentication`, under "How each token is stored"). Cite the file and line.
+- **Not an implementer's or an agent's note** that the point "looks acceptable" or is "accepted",
+  and not a question still waiting for its answer. Where the project holds an open question on the
+  point, the point is undecided whatever an installed convention says.
+- **The audit records no finding as accepted.** It reports the finding and its evidence. Who may
+  accept a finding, and where that is recorded, is decided outside this skill.
+
+A session id that a session-store library keeps under its own key is outside this check.
+
+```bash
+# Token columns and attributes (names vary):
+git grep -nEi "(access|refresh|reset|invite|invitation|remember|api)_?(token|key)|token_?hash" -- '*migration*' '*model*' '*schema*' '*.sql' '*.prisma' | head -40
+# Whether a digest is taken on the way in:
+git grep -nEi "createHash|hashToken|createHmac|digest\(" | head
+# The lifetime, and whether the environment sets it:
+git grep -nEi "ttl|lifetime|expire" -- '*.js' '*.ts' | head -40
+# The lookup that authenticates, and the revocation:
+git grep -nEi "findUser|findOne|findUnique|destroy\(|deleteMany|revoke" -- '*.js' '*.ts' | head -40
+# Every written policy and every open question on storing a token; read all of them, because an open question wins:
+git grep -nEi "access token|refresh token|stored as issued|plain(text)? token|token storage" -- '*.md'
+```
+
+- **FINDING (HIGH):** a long-lived or reusable bearer token stored as issued. An access token
+  stored as issued whose condition 2 or 3 fails or has no evidence is one too, because a lifetime
+  the environment sets, or an expiry the lookup ignores or that cannot be shown, leaves it no longer
+  shown to be short-lived. Recommend storing its digest and looking it up by digest. Storing
+  digests from now on leaves the rows already stored usable, so the fix also revokes them or
+  reissues every token.
+- **FINDING (MEDIUM):** an access token stored as issued whose conditions 2 and 3 hold, while
+  condition 1 or 4 fails or has no evidence. Name the failing condition in the finding. Recommend
+  meeting it, or storing the digest.
+- **PASS:** every bearer token is stored as a digest; or the access token is stored as issued and
+  all four conditions hold. A pass of the second kind names the written policy and the evidence of
+  each condition in the summary table, so the reader sees the choice rather than a bare pass.
+- **N/A:** the project stores no bearer token (only self-contained signed tokens, or no auth).
