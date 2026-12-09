@@ -167,6 +167,8 @@ async resolve ({
 }
 ```
 
+`result.hasRotationConflict()` ships with `SavingSessionResult` from `renchan-boilerplate` `1.19.9`. An app on an older template adds it as [session-clerk](./session-clerk.md#rotation-detects-reuse) describes.
+
 **A used token presented again is a leak**, so the whole series goes and the client is told to sign in again:
 
 ```js
@@ -207,7 +209,7 @@ The cookie is cleared only after the revocation committed, as `signOut` does. A 
 | another request spent the row first | two requests renewed with the same cookie at once, and the other one won | `RefreshTokenRotationConflict` |
 | the series was revoked after the read | a sign-out or a reuse elsewhere already ended the session | `RefreshTokenRotationConflict` |
 
-`result.hasRotationConflict()` is true for the last two, because the update spent nothing ([session-clerk](./session-clerk.md#rotation-detects-reuse)). The clerk cannot tell them apart without reading the row again, and the frontend need not: one more renewal ends in a fresh pair after a lost race, and in `Unauthenticated` after a revocation ([error-codes](./error-codes.md)).
+`result.hasRotationConflict()` is true for the last two, because the update spent nothing ([session-clerk](./session-clerk.md#rotation-detects-reuse)). The clerk cannot tell them apart without reading the row again, and the frontend need not: in both, the request that received the conflict holds nothing to renew with that it can trust ([error-codes](./error-codes.md)).
 
 A failed rotation touches neither the series nor the cookie, whichever code it ends in:
 
@@ -219,11 +221,18 @@ A failed rotation touches neither the series nor the cookie, whichever code it e
 Two tabs that present the same cookie end in one of these ways, decided by when the second one reads the row:
 
 - **It reads the row after the first one committed.** It presents a spent token, `isUsed()` is true, and the series is revoked with `RefreshTokenReused`. This stays a hard sign-out by decision: nothing on the server tells a second tab from a replay, so letting it through would give up reuse detection.
-- **It reads the row before the first one committed.** Its rotation spends nothing and it receives `RefreshTokenRotationConflict`, with the series and the cookie untouched. A frontend that renews once more after the winner's cookie has landed gets its own fresh pair, and the winner's session stays valid.
+- **It reads the row before the first one committed.** Its rotation spends nothing and it receives `RefreshTokenRotationConflict`, with the series and the cookie untouched.
 
-The retry after a conflict is where the first case can return. A retry sent while the browser still holds the cookie both tabs presented reads the spent row, and the server answers it as reuse and revokes the series for both tabs. So the frontend of [[hof-cookie-authentication]] treats the conflict as a renewal to repeat once, after the winning renewal's response has set the next cookie, and never as the end of the session. A frontend that does not know the code falls back to its handling of any failed renewal.
+**The client does not retry a conflict automatically, and does not sign out or revoke on it.** It reports the request as temporarily unavailable and leaves the session alone. A retry sent at once may still carry the cookie both requests presented, and the code says nothing about whether the winner's next cookie has landed: that retry reads a spent row, and the server answers it as reuse and revokes the series for every tab. The next renewal comes from a later action or navigation, by which time the winner's `Set-Cookie` has replaced the old cookie, and it proceeds as any other.
 
-A client that sends one renewal at a time across its tabs avoids all of these.
+Within one browser the frontend of [[hof-cookie-authentication]] already sends one renewal at a time across its tabs, through a Web Locks renewal lock. The conflict therefore arises mostly where that lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
+
+How the frontend answers the code depends on its version:
+
+| `@openreachtech/hora-skills-ort-furo` | What the request runner does on a conflict |
+| :-- | :-- |
+| `0.12.0` | treats it as any failed renewal, and signs out |
+| `0.13.0` | classifies the code, and keeps the session |
 
 ## signOut
 
