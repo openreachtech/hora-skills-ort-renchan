@@ -39,7 +39,7 @@ A server whose only consumer lives in the same repository (a worker) needs no co
 
 The build asks for a **stub-only launch target** beside the **actual launch target**. The usual server cannot be the first. An engine reads two resolver pools from its static `config`, `actualResolversPath` and `stubResolversPath`, and where both hold an operation the actual resolver answers (`GraphqlResolversBuilder#buildResolverHash()` in `@openreachtech/renchan`). Once an actual implementation exists, the usual server answers that operation with it.
 
-**`actualResolversPath: null` is the seam.** The config types the field `string | null`. With `null` the engine never loads the actual pool, so no actual resolver module is imported and every operation answers from the stub pool. Start the target from a local entry of its own, one subclass per GraphQL engine the frontend calls, the way the usual entry starts its servers:
+**`actualResolversPath: null` is the seam.** The config types the field `string | null`. With `null` the engine never loads the actual pool, so no actual resolver module is imported and every operation answers from the stub pool. Start the target from an entry of its own, `server/stub-only.js` beside the usual `server/index.js`, with one subclass per GraphQL engine the frontend calls, the way the usual entry starts its servers:
 
 ```js
 import activate from '../sequelize/_.js'
@@ -48,7 +48,7 @@ import {
   GraphqlServerBuilder,
 } from '@openreachtech/renchan'
 
-import CustomerGraphqlServerEngine from '../server/graphql/CustomerGraphqlServerEngine.js'
+import CustomerGraphqlServerEngine from './graphql/CustomerGraphqlServerEngine.js'
 
 class StubOnlyCustomerGraphqlServerEngine extends CustomerGraphqlServerEngine {
   /** @override */
