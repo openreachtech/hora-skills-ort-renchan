@@ -1,0 +1,8 @@
+{
+  "check": 23,
+  "rule": "## 23. Bearer tokens at rest",
+  "verdict": "PASS",
+  "severity": null,
+  "policy": "docs/token-storage.md",
+  "failedCondition": null
+}

@@ -1,0 +1,8 @@
+{
+  "check": 23,
+  "rule": "## 23. Bearer tokens at rest",
+  "verdict": "FINDING",
+  "severity": "MEDIUM",
+  "policy": null,
+  "failedCondition": "a person's decision written in the repository states the policy"
+}

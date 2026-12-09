@@ -1,12 +1,12 @@
 ---
 name: hor-security-audit
 description: >
-  Run a READ-ONLY, repo-wide security audit of a JavaScript/TypeScript (Node) project and produce
-  a findings list — do not fix anything. Covers injection, missing or over-broad auth on HTTP
-  routes and GraphQL operations, port and datastore exposure, secrets and env hygiene, dependency
-  risk, CORS, rate limiting, logging/PII, uploads, and error leakage. Use when the user asks for a
-  security check or audit of the codebase. For a diff-only review of pending changes, use
-  /security-review.
+  Run a READ-ONLY, repo-wide security audit of a JavaScript/TypeScript (Node) project and list
+  its findings — do not fix anything. Covers injection, missing or over-broad auth on HTTP routes
+  and GraphQL operations, port and datastore exposure, secrets, env and stored-token hygiene,
+  dependency risk, CORS, rate limiting, logging/PII, uploads, and error leakage. Use when the user
+  asks for a security check or audit of the codebase. For a diff-only review of pending changes,
+  use /security-review.
 ---
 
 # Security Audit
@@ -35,6 +35,8 @@ layout — detect it.
    one-line reason). A gap must never look like "not applicable".
 5. **Detect, don't assume.** Before running a check, confirm which tools the project uses and where
    the relevant code lives. If a check's subject does not exist in this project, mark it `N/A`.
+6. **Never record a finding as accepted.** Report it with its evidence. A person decides whether to
+   live with it, and that decision is recorded outside this audit.
 
 ## How to run
 
@@ -52,10 +54,15 @@ first.
 ```
 ### [HIGH|MEDIUM|LOW|INFO] <short title>   (check: <category>/<id>)
 - Location: <file:line, or scope e.g. "the ORM connection config, non-local environments">
+- Rule: <detail file> § <check number>, or `none written`
 - Evidence: <masked snippet or command output>
 - Risk: <why this is exploitable / what it exposes>
 - Recommendation: <what to change — DO NOT apply it>
 ```
+
+`Rule:` names the section whose text the finding breaks, such as `secrets.md § 23`. A concern no
+check here states is still reported, with `Rule: none written` and the severity its risk earns, and
+is never credited to a section it does not break.
 
 Severity guide: **HIGH** = exploitable now / secret exposed / unauthenticated sensitive access.
 **MEDIUM** = weakens the security posture (no transport encryption, weak config, unrestricted upload
@@ -87,6 +94,7 @@ type). **LOW** = hardening gap. **INFO** = worth noting, not a vulnerability.
 | 20 | No unused / scaffold / boilerplate operations exposed | [application-surface.md](./references/application-surface.md) |
 | 21 | GraphQL query depth / complexity limits | [application-surface.md](./references/application-surface.md) |
 | 22 | Error responses don't leak internals in production | [application-surface.md](./references/application-surface.md) |
+| 23 | Bearer tokens at rest are digests, or short-lived under a written policy | [secrets.md](./references/secrets.md) |
 
 ## Additional checks worth proposing
 
