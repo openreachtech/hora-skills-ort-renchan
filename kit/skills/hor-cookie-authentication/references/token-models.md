@@ -203,3 +203,14 @@ export default class Encipher {
 ```
 
 `compare()` answers `false` for an empty candidate or a stored value in another format, never throws. Every place that hashes a password (the sign-up resolver, the dev-login seeder) uses this same tool, so a stored hash always matches what `verifiesPassword` compares against.
+
+### An application that already hashes keeps its own tool
+
+Where the application already hashes passwords with a tool of its own, `verifiesPassword` compares through that tool, and nothing adds `Encipher` beside it. Two scrypt tools that store the same `scrypt$<salt hex>$<key hex>` shape still refuse each other's hashes when they feed scrypt a different salt input:
+
+| Tool | Salt passed to `scrypt` |
+| :-- | :-- |
+| `Encipher` above | the 32-character hex text |
+| a tool that decodes the salt first | the 16 bytes the hex decodes to |
+
+So the sign-up resolver and the dev-login seeder hash through the tool `verifiesPassword` already uses. Mixing the two leaves sign-in refusing every password the other tool stored, with no error to show why.
