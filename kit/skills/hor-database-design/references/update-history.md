@@ -19,14 +19,17 @@ numbers).
   [grand principle](../SKILL.md#grand-principle-the-database-holds-canonical-normalized-truth)),
   exactly like the summary tables in [normalization.md](./normalization.md).
 - **Mechanics**: renchan implements the archive pattern with `BackupMixinModel` + a `*_bk` table
-  (e.g. `customer_orders` → `customer_orders_bk`): on `afterSave` it appends the business attributes
-  (excluding `id` / `created_at` / `updated_at` / `deleted_at`) plus a `saved_at` generation marker.
-  Pass the mixin from the live model; see the mixin catalog in `hor-sequelize-model`.
+  (e.g. `customer_orders` → `customer_orders_bk`): on `afterSave` it copies every attribute of the
+  live row except `id` / `created_at` / `updated_at` / `deleted_at`, and adds nothing of its own.
+  So the generation marker (`saved_at`) is a column of the **live** table, set on every save, and
+  the archive holds the same columns. The archive row carries no id of the live row; it is found
+  through the columns the two share, such as the foreign key. Pass the mixin from the live model;
+  see the mixin catalog in `hor-sequelize-model`.
 
 ```
 -- Good: live table = current state; archive table = append-only generations
-customer_orders     (id, CustomerId, OrderStatusId, ...)          -- current row only
-customer_orders_bk  (id, CustomerOrderId, ...business attrs, saved_at)  -- one appended row per save
+customer_orders     (id, CustomerId, OrderStatusId, ..., saved_at)  -- current row only
+customer_orders_bk  (id, CustomerId, OrderStatusId, ..., saved_at)  -- one appended row per save
 ```
 
 ```
