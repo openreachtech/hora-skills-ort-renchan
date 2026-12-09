@@ -8,11 +8,11 @@ For one actor, the seeder inserts the whole credential cluster ([token-models](.
 - its secret row (`<actor>_secrets`) with the sign-in `email`,
 - its password-hash row (`<actor>_password_hashes`).
 
-The stored `password_hash` **must be produced by the same enciphering `verifiesPassword` compares against** — insert a pre-hashed digest of a known dev password, not the plaintext, or the login never matches.
+The stored `password_hash` **must be produced by the same enciphering `verifiesPassword` compares against**, the project's `app/tools/Encipher.js` ([token-models](./token-models.md#encipher-is-the-projects-own-tool)). Hash a known dev password with it, never store the plaintext, or the login never matches.
 
 ```js
 // pseudo — one dev <actor> whose password is a known, obviously-fake dev value
-// password_hash = <digest of 'password-dev-0001' via the project's Encipher>
+// password_hash = await Encipher.create().hash('password-dev-0001')  (app/tools/Encipher.js, see token-models)
 // bulkInsert:
 //   <actor>s                → id, ...
 //   <actor>_secrets         → <actor>_id, email: '<actor>-dev-0001@example.com'
