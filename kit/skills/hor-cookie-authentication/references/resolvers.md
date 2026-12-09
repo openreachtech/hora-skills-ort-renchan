@@ -1,97 +1,256 @@
 # Auth resolvers
 
-Four mutations, all thin: each wires `SessionClerk` ([session-clerk](./session-clerk.md)) and `RefreshTokenExpressCookieClerk` ([cookie-context](./cookie-context.md)). Write them with [[hor-mutation-resolver]]; this reference is only the auth wiring. Both clerks are reached through getter seams (`SessionClerkCtor`, `RefreshTokenExpressCookieClerkCtor`) so tests substitute them.
+Four mutations, all thin: each wires `SessionClerk` ([session-clerk](./session-clerk.md)) and `RefreshTokenExpressCookieClerk` ([cookie-context](./cookie-context.md)). Write them with [[hor-mutation-resolver]]; this reference is only the auth wiring. Both clerks are reached through getter seams (`SessionClerkCtor`, `RefreshTokenExpressCookieClerkCtor`) so tests substitute them, and every resolver below creates them the same way:
+
+```js
+createSessionClerk () {
+  return this.Ctor.SessionClerkCtor.create({
+    AccessTokenModel: <Actor>AccessToken,
+    RefreshTokenModel: <Actor>RefreshToken,
+  })
+}
+
+createCookieClerk ({
+  context,
+}) {
+  return this.Ctor.RefreshTokenExpressCookieClerkCtor.create({
+    context,
+  })
+}
+```
 
 ## signIn
 
 Verify the password, start a session, set the cookie **after** the write commits, return only the access token.
 
 ```js
-const passwordHashEntity = await this.findPasswordHashByEmail({ email })
-
-if (!passwordHashEntity) {
-  throw this.errorHash.IncorrectSecret.create()
-}
-
-const isValidPassword = await passwordHashEntity.verifiesPassword({ password })
-
-if (!isValidPassword) {
-  throw this.errorHash.IncorrectSecret.create() // same code for wrong email or password
-}
-
-const result = await this.createSessionClerk()
-  .saveSession({
-    userId: passwordHashEntity.<Actor>Id,
-    now: context.now,
+async resolve ({
+  variables: {
+    input,
+  },
+  context,
+}) {
+  this.validateInput({
+    input,
   })
 
-if (result.hasError()) {
-  throw new Error(result.extractErrorMessage())
+  const passwordHashEntity = await this.findPasswordHashByEmail({
+    email: input.email,
+  })
+
+  if (!passwordHashEntity) {
+    throw this.errorHash.IncorrectSecret.create()
+  }
+
+  const isValidPassword = await passwordHashEntity.verifiesPassword({
+    password: input.password,
+  })
+
+  if (!isValidPassword) {
+    throw this.errorHash.IncorrectSecret.create()
+  }
+
+  const result = await this.createSessionClerk()
+    .saveSession({
+      userId: passwordHashEntity.extractUserId(),
+      now: context.now,
+    })
+
+  if (result.hasError()) {
+    throw new Error(result.extractErrorMessage())
+  }
+
+  this.createCookieClerk({
+    context,
+  })
+    .saveRefreshTokenCookie({
+      refreshToken: result.credentialPair.refreshToken,
+    })
+
+  return this.formatResponse({
+    accessToken: result.credentialPair.accessTokenEntity.accessToken,
+  })
 }
+```
 
-// Only after the transaction committed — a cookie for a rolled-back session would leave the
-// client holding a refresh token no row backs.
-this.createCookieClerk({ context })
-  .saveRefreshTokenCookie({ refreshToken: result.credentialPair.refreshToken })
+- **A wrong email and a wrong password throw the same `IncorrectSecret`**, so the answer never says which of the two was wrong ([error-codes](./error-codes.md)).
+- **The cookie is set only after `saveSession()` committed.** A cookie for a rolled-back session leaves the client holding a refresh token no row backs.
 
-return {
-  accessToken: result.credentialPair.accessTokenEntity.accessToken,
+The lookup goes through the secret, the only table that holds the email ([token-models](./token-models.md#secret)):
+
+```js
+async findPasswordHashByEmail ({
+  email,
+}) {
+  const secretEntity = await <Actor>Secret.findOne({
+    where: {
+      email,
+    },
+  })
+
+  if (!secretEntity) {
+    return null
+  }
+
+  return <Actor>PasswordHash.findOne({
+    where: {
+      <Actor>Id: secretEntity.extractUserId(),
+    },
+  })
 }
 ```
 
 ## renewAccessToken
 
-Authenticate from the **cookie** (the access token is usually expired when this runs, so the op skips filtering — [auth-filter](./auth-filter.md)). Rotate; a **used** token presented again is a leak → revoke the series and report reuse.
+Authenticate from the **cookie** (the access token is usually expired when this runs, so the op skips filtering, [auth-filter](./auth-filter.md)). Rotate, set the next cookie, return the fresh access token.
 
 ```js
-const refreshTokenEntity = await sessionClerk.findRefreshToken({
-  refreshToken: cookieClerk.extractRefreshToken(),
-})
+async resolve ({
+  context,
+}) {
+  const sessionClerk = this.createSessionClerk()
+  const cookieClerk = this.createCookieClerk({
+    context,
+  })
 
-if (!refreshTokenEntity) {
-  cookieClerk.clearRefreshTokenCookie()
+  const refreshTokenEntity = await sessionClerk.findRefreshToken({
+    refreshToken: cookieClerk.extractRefreshToken(),
+  })
 
-  throw this.errorHash.Unauthenticated.create()
+  if (!refreshTokenEntity) {
+    cookieClerk.clearRefreshTokenCookie()
+
+    throw this.errorHash.Unauthenticated.create()
+  }
+
+  if (refreshTokenEntity.isUsed()) {
+    return this.handleReusedToken({
+      context,
+      sessionClerk,
+      cookieClerk,
+      refreshTokenEntity,
+    })
+  }
+
+  if (!refreshTokenEntity.isAvailable({
+    pointsAt: context.now,
+  })) {
+    cookieClerk.clearRefreshTokenCookie()
+
+    throw this.errorHash.Unauthenticated.create()
+  }
+
+  const result = await sessionClerk.rotateSession({
+    refreshTokenEntity,
+    now: context.now,
+  })
+
+  if (result.hasError()) {
+    throw new Error(result.extractErrorMessage())
+  }
+
+  cookieClerk.saveRefreshTokenCookie({
+    refreshToken: result.credentialPair.refreshToken,
+  })
+
+  return this.formatResponse({
+    accessToken: result.credentialPair.accessTokenEntity.accessToken,
+  })
 }
-
-if (refreshTokenEntity.isUsed()) {
-  return this.handleReusedToken({ context, refreshTokenEntity }) // revoke series + RefreshTokenReused
-}
-
-if (!refreshTokenEntity.isAvailable({ pointsAt: context.now })) {
-  cookieClerk.clearRefreshTokenCookie()
-
-  throw this.errorHash.Unauthenticated.create()
-}
-
-const result = await sessionClerk.rotateSession({ refreshTokenEntity, now: context.now })
-// ... on success: set the new cookie, return the fresh accessToken
 ```
+
+**A used token presented again is a leak**, so the whole series goes and the client is told to sign in again:
+
+```js
+async handleReusedToken ({
+  context,
+  sessionClerk,
+  cookieClerk,
+  refreshTokenEntity,
+}) {
+  const result = await sessionClerk.revokeSession({
+    sessionKey: refreshTokenEntity.sessionKey,
+    now: context.now,
+  })
+
+  cookieClerk.clearRefreshTokenCookie()
+
+  if (result.hasError()) {
+    throw new Error(result.extractErrorMessage())
+  }
+
+  throw this.errorHash.RefreshTokenReused.create()
+}
+```
+
+### A failed rotation is not reuse
+
+**Reuse is decided by `isUsed()` alone, read before the rotation.** `rotateSession()` reports an error in two cases, and neither of them shows a leak:
+
+| Case | What happened |
+| :-- | :-- |
+| the database failed | the transaction rolled back, so the presented row is still unused |
+| another request spent the row first | two tabs renewed with the same cookie at once, and the other one won |
+
+So a failed rotation throws a plain `Error`, which the engine answers with its `Unknown` code in production, and it touches neither the series nor the cookie:
+
+- **Revoking the series here would end a healthy session** on a database hiccup, or on two tabs renewing together.
+- **Clearing the cookie here would erase the winner's cookie.** The browser keeps one cookie per name, and the request that won has already set the next one.
+
+A retry presents whatever cookie the browser now holds. A retry that presents the spent token is then caught by `isUsed()` as reuse.
 
 ## signOut
 
-Authenticate from the cookie, revoke the whole series, clear the cookie. **Idempotent** — a missing or unmatched cookie still clears the cookie and returns success, because signing out is never an error.
+Authenticate from the cookie, revoke the whole series, clear the cookie. **Idempotent**: a missing or unmatched cookie still clears the cookie and returns success, because signing out is never an error.
 
 ```js
-const refreshTokenEntity = await sessionClerk.findRefreshToken({
-  refreshToken: cookieClerk.extractRefreshToken(),
-})
+async resolve ({
+  context,
+}) {
+  const sessionClerk = this.createSessionClerk()
+  const cookieClerk = this.createCookieClerk({
+    context,
+  })
 
-const result = await this.revokeSeries({ context, refreshTokenEntity }) // null when nothing matched
+  const refreshTokenEntity = await sessionClerk.findRefreshToken({
+    refreshToken: cookieClerk.extractRefreshToken(),
+  })
 
-if (result?.hasError()) {
-  throw new Error(result.extractErrorMessage())
+  const result = await this.revokeSeries({
+    context,
+    sessionClerk,
+    refreshTokenEntity,
+  })
+
+  if (result?.hasError()) {
+    throw new Error(result.extractErrorMessage())
+  }
+
+  cookieClerk.clearRefreshTokenCookie()
+
+  return this.formatResponse()
 }
 
-cookieClerk.clearRefreshTokenCookie()
+async revokeSeries ({
+  context,
+  sessionClerk,
+  refreshTokenEntity,
+}) {
+  if (!refreshTokenEntity) {
+    return null
+  }
 
-return {
-  isSignedOut: true,
+  return sessionClerk.revokeSession({
+    sessionKey: refreshTokenEntity.sessionKey,
+    now: context.now,
+  })
 }
 ```
 
+`revokeSeries()` answers `null` when the cookie matched nothing, so there is nothing to revoke and nothing failed.
+
 ## signUp
 
-Creates the actor together with its secret (email) and password hash. The profile fields are the app's own design; the auth-specific part is enciphering the password into the password-hash table (the same enciphering `verifiesPassword` compares against — [token-models](./token-models.md)). It may start a session like `signIn`, or leave the actor to sign in afterward.
+Creates the actor together with its secret (email) and password hash. The profile fields are the app's own design; the auth-specific part is enciphering the password into the password-hash table (the same enciphering `verifiesPassword` compares against, [token-models](./token-models.md#encipher-is-the-projects-own-tool)). It may start a session like `signIn`, or leave the actor to sign in afterward.
 
-All four operations are public — they are listed in `schemasToSkipFiltering` ([auth-filter](./auth-filter.md)).
+All four operations are public: they are listed in `schemasToSkipFiltering` ([auth-filter](./auth-filter.md)).
