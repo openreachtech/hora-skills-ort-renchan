@@ -1,12 +1,12 @@
 ---
 name: hor-security-audit
 description: >
-  Run a READ-ONLY, repo-wide security audit of a JavaScript/TypeScript (Node) project and produce
-  a findings list — do not fix anything. Covers injection, missing or over-broad auth on HTTP
-  routes and GraphQL operations, port and datastore exposure, secrets and env hygiene, dependency
-  risk, CORS, rate limiting, logging/PII, uploads, and error leakage. Use when the user asks for a
-  security check or audit of the codebase. For a diff-only review of pending changes, use
-  /security-review.
+  Run a READ-ONLY, repo-wide security audit of a JavaScript/TypeScript (Node) project and list
+  its findings — do not fix anything. Covers injection, missing or over-broad auth on HTTP routes
+  and GraphQL operations, port and datastore exposure, secrets, env and stored-token hygiene,
+  dependency risk, CORS, rate limiting, logging/PII, uploads, and error leakage. Use when the user
+  asks for a security check or audit of the codebase. For a diff-only review of pending changes,
+  use /security-review.
 ---
 
 # Security Audit
@@ -87,6 +87,7 @@ type). **LOW** = hardening gap. **INFO** = worth noting, not a vulnerability.
 | 20 | No unused / scaffold / boilerplate operations exposed | [application-surface.md](./references/application-surface.md) |
 | 21 | GraphQL query depth / complexity limits | [application-surface.md](./references/application-surface.md) |
 | 22 | Error responses don't leak internals in production | [application-surface.md](./references/application-surface.md) |
+| 23 | Bearer tokens at rest are digests, or short-lived under a written policy | [secrets.md](./references/secrets.md) |
 
 ## Additional checks worth proposing
 
