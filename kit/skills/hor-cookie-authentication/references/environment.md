@@ -20,7 +20,7 @@ A session has two lifetimes, and they are set in different places:
 | the refresh-token cookie (`maxAge`) | `AUTH_REFRESH_TOKEN_TTL_DAYS`, read by the engine | 14 days, when the variable is empty |
 | the access token | the module constant of `<Actor>AccessToken` | 15 minutes, never from the environment |
 
-**The row's lifetime is a constant because nothing hands the model the environment.** `SessionClerk` builds each token through `buildWithGeneratedAttributes()` with `userId`, `sessionKey` and `generatedAt` alone ([token-models](./token-models.md#how-each-token-is-stored)), so the model has no `env` to read.
+**The row's lifetime is a constant because nothing hands the model the environment.** `SessionClerk` builds each token through `buildWithGeneratedAttributes()` with `userId`, `sessionKey`, `generatedAt` and, for the refresh token, its plain `refreshToken` ([token-models](./token-models.md#how-each-token-is-stored)), so the model has no `env` to read.
 
 **Keep the row and the cookie at the same number.** Changing one means changing the other in the same commit. The row's `expiredAt` is the one that decides, and a mismatch costs this much:
 

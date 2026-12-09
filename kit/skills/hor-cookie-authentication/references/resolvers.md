@@ -30,9 +30,13 @@ async resolve ({
   },
   context,
 }) {
-  this.validateInput({
+  const validationError = this.validateInput({
     input,
   })
+
+  if (validationError) {
+    throw validationError
+  }
 
   const passwordHashEntity = await this.findPasswordHashByEmail({
     email: input.email,
@@ -173,31 +177,47 @@ async handleReusedToken ({
     now: context.now,
   })
 
-  cookieClerk.clearRefreshTokenCookie()
-
   if (result.hasError()) {
     throw new Error(result.extractErrorMessage())
   }
+
+  cookieClerk.clearRefreshTokenCookie()
 
   throw this.errorHash.RefreshTokenReused.create()
 }
 ```
 
+The cookie is cleared only after the revocation committed, as `signOut` does. A revocation that failed leaves the series alive, and a cleared cookie would then strand a session nobody can renew or end.
+
+### The read before the rotation is not the guard
+
+**`isUsed()` and `isAvailable()` read the row before the rotation's transaction**, so another request can change the row between that read and the write. The write itself has to refuse a row that stopped being live: the update that spends it is guarded on `usedAt: null` **and** `revokedAt: null` ([session-clerk](./session-clerk.md#rotation-detects-reuse)). Without the second condition, a `signOut` that commits after the read leaves the update free to spend the revoked row and issue a new pair in the revoked series.
+
 ### A failed rotation is not reuse
 
-**Reuse is decided by `isUsed()` alone, read before the rotation.** `rotateSession()` reports an error in two cases, and neither of them shows a leak:
+`rotateSession()` reports an error when the guarded update spends nothing or the database fails. None of the causes shows a leak:
 
 | Case | What happened |
 | :-- | :-- |
 | the database failed | the transaction rolled back, so the presented row is still unused |
-| another request spent the row first | two tabs renewed with the same cookie at once, and the other one won |
+| another request spent the row first | two requests renewed with the same cookie at once, and the other one won |
+| the series was revoked after the read | a sign-out or a reuse elsewhere already ended the session |
 
 So a failed rotation throws a plain `Error`, which the engine answers with its `Unknown` code in production, and it touches neither the series nor the cookie:
 
-- **Revoking the series here would end a healthy session** on a database hiccup, or on two tabs renewing together.
+- **Revoking the series here would end a healthy session** on a database hiccup.
 - **Clearing the cookie here would erase the winner's cookie.** The browser keeps one cookie per name, and the request that won has already set the next one.
 
-A retry presents whatever cookie the browser now holds. A retry that presents the spent token is then caught by `isUsed()` as reuse.
+### Two tabs renewing at once
+
+Two tabs that present the same cookie end one of two ways, decided by when the second one reads the row:
+
+| The second tab reads the row | What it sees | Outcome |
+| :-- | :-- | :-- |
+| before the first one commits | an unused row, then a rotation that spends nothing | a plain `Error`; the session survives, and a retry presents the winner's cookie |
+| after the first one commits | `isUsed()` is true | `RefreshTokenReused`: the series is revoked and both tabs sign in again |
+
+**The second order still revokes, by decision.** A spent token presented again looks the same whether a second tab or a thief presents it, and the cookie alone does not show which, so telling them apart would mean accepting a replay. Reuse detection keeps that order a hard sign-out. A client that sends one renewal at a time across its tabs never presents a spent token, and so never meets it.
 
 ## signOut
 

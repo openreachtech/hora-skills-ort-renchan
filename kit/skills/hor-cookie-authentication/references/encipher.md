@@ -21,6 +21,7 @@ const scryptAsync = /** @type {(password: string, salt: string, keyLength: numbe
 )
 
 const SCHEME = 'scrypt'
+const HEX_PATTERN = /^[0-9a-f]+$/u
 const SALT_BYTE_SIZE = 16
 const KEY_LENGTH = 64
 
@@ -91,27 +92,29 @@ export default class Encipher {
     originalText,
     hashedText
   ) {
+    const parts = hashedText?.split('$') ?? []
+
+    if (parts.length !== 3) {
+      return false
+    }
+
     const [
       scheme,
       salt,
       keyHex,
-    ] = hashedText?.split('$') ?? []
+    ] = parts
 
     if (
       !originalText
       || scheme !== SCHEME
       || !salt
-      || !keyHex
+      || keyHex.length !== this.keyLength * 2
+      || !HEX_PATTERN.test(keyHex)
     ) {
       return false
     }
 
     const expected = Buffer.from(keyHex, 'hex')
-
-    if (expected.length !== this.keyLength) {
-      return false
-    }
-
     const actual = await scryptAsync(originalText, salt, this.keyLength)
 
     return timingSafeEqual(actual, expected)
@@ -126,7 +129,7 @@ export default class Encipher {
  */
 ```
 
-`compare()` answers `false` for an empty candidate, a stored value in another format, or a key of another length, and never throws. Every place that hashes a password (the sign-up resolver, the dev-login seeder) uses this same tool, so a stored hash always matches what `verifiesPassword` compares against.
+`compare()` answers `false` for an empty candidate, a stored value in another format (a part more or fewer, a key that is not lower-case hex), or a key of another length, and never throws. Every place that hashes a password (the sign-up resolver, the dev-login seeder) uses this same tool, so a stored hash always matches what `verifiesPassword` compares against.
 
 ## An application that already hashes keeps its own tool
 
