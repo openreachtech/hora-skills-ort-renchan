@@ -11,7 +11,7 @@ Tables, per actor (`<Actor>` shown):
 
 Auth-specific points:
 
-- **Unique index on the token digest** (`token_hash`) and on `access_token` — each is the lookup key, and the unique index makes a duplicate impossible.
+- **Unique index on the token digest** (`token_hash`) and on `access_token` — each is the lookup key, and the unique index makes a duplicate impossible. `access_token` holds the token as issued, and the conditions that allow it are in [token-models](./token-models.md#how-each-token-is-stored).
 - **Index `session_key`** on both token tables — rotation and revocation query by series.
 - Foreign keys (`<actor>_id`) are plain `BIGINT` columns with an index and **no** DB-level `references` constraint — the renchan convention.
 - The `_bk` backup table mirrors the source columns; it pairs with the backup mixin on the model it shadows ([token-models](./token-models.md)). **Both credential tables take one** — a secret and a digest are each replaced rather than edited, and the history is what a reset or an address change leaves behind. The token tables take none: a token is deleted or revoked, never rewritten.
