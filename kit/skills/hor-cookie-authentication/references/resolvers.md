@@ -223,16 +223,24 @@ Two tabs that present the same cookie end in one of these ways, decided by when 
 - **It reads the row after the first one committed.** It presents a spent token, `isUsed()` is true, and the series is revoked with `RefreshTokenReused`. This stays a hard sign-out by decision: nothing on the server tells a second tab from a replay, so letting it through would give up reuse detection.
 - **It reads the row before the first one committed.** Its rotation spends nothing and it receives `RefreshTokenRotationConflict`, with the series and the cookie untouched.
 
-**The client does not retry a conflict automatically, and does not sign out or revoke on it.** It reports the request as temporarily unavailable and leaves the session alone. A retry sent at once may still carry the cookie both requests presented, and the code says nothing about whether the winner's next cookie has landed: that retry reads a spent row, and the server answers it as reuse and revokes the series for every tab. The next renewal comes from a later action or navigation, by which time the winner's `Set-Cookie` has replaced the old cookie, and it proceeds as any other.
+**The client never resends a conflicted request on its own, at once or after a delay, and does not sign out or revoke on it.** It reports the request as temporarily unavailable and leaves the session alone. The code says nothing about whether the winner's next cookie has reached this client, so a resend may still carry the cookie both requests presented: it reads a spent row, and the server answers it as reuse and revokes the series for every tab.
 
-Within one browser the frontend of [[hof-cookie-authentication]] already sends one renewal at a time across its tabs, through a Web Locks renewal lock. The conflict therefore arises mostly where that lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
+The next renewal comes from a later action or navigation, and presents whatever cookie the client holds by then:
 
-How the frontend answers the code depends on its version:
+| The client holds | The next renewal ends in |
+| :-- | :-- |
+| the winner's cookie, set by its `Set-Cookie` | a fresh pair, as any other renewal |
+| the cookie it presented, because the winner's never reached it | `RefreshTokenReused`, and the series is revoked |
+| a cookie whose series a sign-out revoked after the read | `Unauthenticated` |
+
+Within one browser the second row cannot happen, because both tabs share one cookie jar. There the frontend of [[hof-cookie-authentication]] already sends one renewal at a time across its tabs, through a Web Locks renewal lock, so the conflict arises mostly where that lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
+
+Keeping the session on a conflict is what the frontend is required to do. Which frontend does so depends on the version of its conventions:
 
 | `@openreachtech/hora-skills-ort-furo` | What the request runner does on a conflict |
 | :-- | :-- |
-| `0.12.0` | treats it as any failed renewal, and signs out |
-| `0.13.0` | classifies the code, and keeps the session |
+| `0.12.0` and earlier | treats it as any failed renewal, and signs out |
+| `0.13.0` and later | classifies the code, and keeps the session |
 
 ## signOut
 
