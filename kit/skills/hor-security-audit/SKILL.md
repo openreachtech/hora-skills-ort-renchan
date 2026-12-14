@@ -40,6 +40,10 @@ layout — detect it.
 7. **Keep the multipart parser where a furo frontend calls the backend.** Such a frontend sends
    every request as `multipart/form-data`, so the parser is in use even when no operation takes a
    file, and is never reported as unused ([application-surface.md](./references/application-surface.md) § 20).
+8. **A recommendation that removes middleware carries a check of the frontend's transport.** It
+   says to send one request the way the frontend sends it once the fix is applied, and to confirm
+   the backend still answers it ([application-surface.md](./references/application-surface.md) § 20
+   gives the request for a furo frontend).
 
 ## How to run
 
