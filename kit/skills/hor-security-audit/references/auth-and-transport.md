@@ -26,7 +26,7 @@ common — identify which the project uses:
 # How auth is expressed (adapt keyword to the project): middleware, guard, decorator, visa, policy:
 git grep -nE "authenticate|requireAuth|isAuthenticated|ensureAuth|@UseGuards|AuthGuard|passport|verifyToken|visa" -- '*.js' '*.ts' '*.cjs' | head
 # Enumerate routes so you can cross-check each has auth (adapt to the router style):
-git grep -nE "\.(get|post|put|patch|delete)\(\s*['\"]/|route\(|@(Get|Post|Put|Patch|Delete)\(|routePath" -- '*.js' '*.ts' '*.cjs'
+git grep -nE "\.(get|post|put|patch|delete)\([[:space:]]*['\"]/|route\(|@(Get|Post|Put|Patch|Delete)\(|routePath" -- '*.js' '*.ts' '*.cjs'
 ```
 
 - **FINDING (HIGH):** a route exposing sensitive data / actions with no auth middleware / guard.
@@ -43,9 +43,9 @@ three operation types.
 
 ```bash
 # The enforcement point (adapt to the server): a context builder, a global validation rule, a filter:
-git grep -nE "authorize|isAuthorized|isAllowed|checkPermission|hasPermission|Unauthenticated|Unauthorized|requireAuth|context\s*:.*auth" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "authorize|isAuthorized|isAllowed|checkPermission|hasPermission|Unauthenticated|Unauthorized|requireAuth|context[[:space:]]*:.*auth" -- '*.js' '*.ts' '*.cjs' | head
 # Subscription transport auth (the commonly-missed one):
-git grep -nE "onConnect|connectionParams|context.*subscription|subscriptions\s*:|useServer|SubscriptionServer" -- '*.js' '*.ts' '*.cjs'
+git grep -nE "onConnect|connectionParams|context.*subscription|subscriptions[[:space:]]*:|useServer|SubscriptionServer" -- '*.js' '*.ts' '*.cjs'
 # Enumerate operations to cross-check coverage (adapt to how schemas/resolvers are declared):
 git grep -nE "type (Query|Mutation|Subscription)|@(Query|Mutation|Subscription)\(|static get schema" -- '*.js' '*.ts' '*.cjs' '*.graphql'
 ```
@@ -97,7 +97,7 @@ git grep -nE "ssl|tls|rejectUnauthorized|sslmode|rediss:|mongodb\+srv" -- '*.js'
 ## 9. Introspection / playground / debug endpoints disabled in prod
 
 ```bash
-git grep -nE "introspection|playground|graphiql|ApolloServerPluginLandingPage|debug\s*:\s*true|NODE_ENV" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "introspection|playground|graphiql|ApolloServerPluginLandingPage|debug[[:space:]]*:[[:space:]]*true|NODE_ENV" -- '*.js' '*.ts' '*.cjs' | head
 ```
 
 - **Make it actionable:** determine the **actual production value**, not just that the flag is
@@ -111,7 +111,7 @@ git grep -nE "introspection|playground|graphiql|ApolloServerPluginLandingPage|de
 ## 10. CORS scoped (not wildcard in production)
 
 ```bash
-git grep -nE "cors\(|Access-Control-Allow-Origin|origin\s*:|credentials\s*:\s*true" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "cors\(|Access-Control-Allow-Origin|origin[[:space:]]*:|credentials[[:space:]]*:[[:space:]]*true" -- '*.js' '*.ts' '*.cjs' | head
 ```
 
 - **FINDING (HIGH):** `origin: '*'` (or reflecting any `Origin`) **together with**

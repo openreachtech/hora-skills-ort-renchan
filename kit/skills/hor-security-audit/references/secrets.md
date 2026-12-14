@@ -70,7 +70,7 @@ Search source and non-env config for inline credentials and known key shapes.
 
 ```bash
 # Inline credential assignments (exclude ones sourced from env / set to null):
-git grep -nE "(password|passwd|secret|api_?key|apikey|access_?token|client_?secret|private_?key)\s*[:=]\s*['\"][^'\"]+['\"]" -- '*.js' '*.ts' '*.cjs' '*.json' '*.yml' '*.yaml' \
+git grep -nE "(password|passwd|secret|api_?key|apikey|access_?token|client_?secret|private_?key)[[:space:]]*[:=][[:space:]]*['\"][^'\"]+['\"]" -- '*.js' '*.ts' '*.cjs' '*.json' '*.yml' '*.yaml' \
   | grep -viE "process\.env|env\.|= *null|: *null|placeholder|example|changeme|xxxx"
 # Known provider key prefixes / private keys, anywhere in tracked files:
 git grep -nE "AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----"

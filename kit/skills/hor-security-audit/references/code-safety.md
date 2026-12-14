@@ -18,10 +18,10 @@ params, headers, path params, GraphQL variables, message payloads).
 #   Knex: .raw(  |  Prisma: $queryRawUnsafe / $executeRawUnsafe  |  TypeORM: createQueryBuilder / .query(
 git grep -nE "\.query\(|\.raw\(|\\\$queryRawUnsafe|\\\$executeRawUnsafe|literal\(|QueryTypes|createQueryBuilder" -- '*.js' '*.ts' '*.cjs' '*.mjs'
 # The dangerous shape — interpolation/concatenation inside a raw query:
-git grep -nE "\.(query|raw)\(\s*\`[^\`]*\\\$\{" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+git grep -nE "\.(query|raw)\([[:space:]]*\`[^\`]*\\\$\{" -- '*.js' '*.ts' '*.cjs' '*.mjs'
 git grep -nE "(WHERE|SELECT|INSERT|UPDATE|DELETE)[^\"'\`]*(\+|\\\$\{)" -- '*.js' '*.ts' '*.cjs' '*.mjs'
 # NoSQL (Mongo) operator injection — raw request objects flowing into a filter:
-git grep -nE "\.(find|findOne|updateOne|deleteOne|aggregate)\(\s*(req\.|request\.|input|variables|body|params|query)" -- '*.js' '*.ts'
+git grep -nE "\.(find|findOne|updateOne|deleteOne|aggregate)\([[:space:]]*(req\.|request\.|input|variables|body|params|query)" -- '*.js' '*.ts'
 ```
 
 - **Distinguish the source of interpolated values.** Interpolating a **constant** (e.g. a table name
@@ -41,8 +41,8 @@ git grep -nE "\.(find|findOne|updateOne|deleteOne|aggregate)\(\s*(req\.|request\
 ## 2. `eval` / dynamic-exec code
 
 ```bash
-git grep -nE "\beval\s*\(|new Function\s*\(|vm\.(run|compile|Script)|require\(['\"]vm['\"]\)|from ['\"]vm['\"]" -- '*.js' '*.ts' '*.cjs' '*.mjs'
-git grep -nE "child_process|execSync|spawnSync|\bexec\(|\bspawn\(|\bexecFile\(" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+git grep -nE "(^|[^[:alnum:]_])eval[[:space:]]*\(|new Function[[:space:]]*\(|vm\.(run|compile|Script)|require\(['\"]vm['\"]\)|from ['\"]vm['\"]" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+git grep -nE "child_process|execSync|spawnSync|(^|[^[:alnum:]_])(exec|spawn|execFile)\(" -- '*.js' '*.ts' '*.cjs' '*.mjs'
 ```
 
 - **FINDING (HIGH):** `eval(` / `new Function(` / `vm` run on any value that could be
@@ -57,7 +57,7 @@ Look for code that decodes-then-executes, phones home, or runs during install.
 
 ```bash
 # Install-time hooks (a common supply-chain foothold) — check root and any workspace package.json:
-git grep -nE "\"(pre|post)?install\"\s*:|\"prepare\"\s*:|\"prepublish(Only)?\"\s*:" -- 'package.json' '**/package.json'
+git grep -nE "\"(pre|post)?install\"[[:space:]]*:|\"prepare\"[[:space:]]*:|\"prepublish(Only)?\"[[:space:]]*:" -- 'package.json' '**/package.json'
 # Obfuscation / decode-then-run:
 git grep -nE "Buffer\.from\([^)]*base64|atob\(|\\\\x[0-9a-f]{2}|fromCharCode|eval\(.*(atob|Buffer)" -- '*.js' '*.ts' '*.cjs' '*.mjs'
 # Unexpected outbound network / curl|bash in scripts:
