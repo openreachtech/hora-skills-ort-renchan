@@ -54,6 +54,12 @@ git grep -niE "example|sample|scaffold|boilerplate|todo|foobar|test-?only|demo|p
 - **PASS:** every exposed operation maps to a real, intended feature.
 - Report the operation inventory so a human can confirm the mapping — do not delete anything (this
   skill is read-only).
+- **A body parser is judged by the frontend's transport, never by the operations that read it.**
+  A furo frontend sends every request as `multipart/form-data`, uploads or not, so where one calls
+  this backend the multipart parser is in use even when no operation takes a file. Find the frontend
+  through `.hora/stack/resolved.json`: an entry of `origins` whose `name` is `furo` is one. There the
+  parser is never reported as unused, and removing it turns every request from the frontend into
+  `415`.
 
 ## 21. GraphQL query depth / complexity limits
 
