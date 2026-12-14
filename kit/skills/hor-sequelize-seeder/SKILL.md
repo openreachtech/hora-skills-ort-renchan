@@ -6,8 +6,8 @@ description: >
   development data with bulkInsert / bulkDelete, choosing which directory
   (master / dev-master / development), naming a seeder file, allocating seed-row ids,
   or wiring TimestampSeedsSupplier. Covers the three-directory split and the db:seed:*
-  scripts, the file skeleton, filename / numbering, and the per-file id-block
-  numbering rule.
+  scripts, the file skeleton, filename / numbering, and the 8-digit seed-row id
+  in the shape the id bank hands out.
 ---
 
 # Sequelize Seeders
@@ -55,9 +55,9 @@ const TABLE_NAME = 'content_plan_rates'
 const EFFECTIVE_AT = new Date('2024-01-01T00:00:00.000Z')
 
 const seeds = [
-  { id: 500001, plan: 'basic', tier: 'small', unit_rate: 50000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
-  { id: 500002, plan: 'basic', tier: 'medium', unit_rate: 70000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
-  { id: 500003, plan: 'basic', tier: 'large', unit_rate: 100000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
+  { id: 13700001, plan: 'basic', tier: 'small', unit_rate: 50000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
+  { id: 13700002, plan: 'basic', tier: 'medium', unit_rate: 70000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
+  { id: 13700003, plan: 'basic', tier: 'large', unit_rate: 100000, currency: 'JPY', effective_at: EFFECTIVE_AT, is_active: true },
   // ...
 ]
 
@@ -82,7 +82,7 @@ Seeders live under `sequelize/seeders/` in three kinds of directory, each seeded
 | --- | --- | --- | --- |
 | `master-000001/`, `master-000002/`, … | `db:seed:prod` | production | **Production canonical master** data, split **one directory per release** (6-digit sequence). Applied in ascending release order. Ids are stable / meaningful, often from `app/constants/*` or small sequential. |
 | `dev-master/` | `db:seed:dev-master` | dev / CI (local + CI tests) | The **master** data used in the dev / CI environment. Re-exports the production master files (DRY), plus a few dev-only master samples that production creates via admin CRUD. |
-| `development/` | `db:seed:dev` | dev / CI (local + CI tests) | **Operational fixture** data for unit tests — rows that in production are created at runtime through operations (user lists, payment lists, …), **not** master data. Organized as `*-suite` bundles. Large blocked ids (§4). |
+| `development/` | `db:seed:dev` | dev / CI (local + CI tests) | **Operational fixture** data for unit tests: rows that in production are created at runtime through operations (user lists, payment lists, …), **not** master data. Organized as `*-suite` bundles. 8-digit prefixed ids (§4). |
 
 - **Release-split master.** Each release gets its own `master-<6-digit>/` directory holding the
   master data introduced or changed in that release; `db:seed:prod` applies the `master-*`
@@ -154,52 +154,53 @@ convention (e.g. `20260717135803-000001-customers.cjs`,
 
 Details in [naming.md](./references/naming.md).
 
-## 4. Id numbering (a 10,000-wide id block per seeder / per table)
+## 4. Id numbering (8 digits, in the shape `/hor-bank-id` gives)
 
-**Every seed row has an explicit `id`, and each table's rows are given a distinct id block whose
-step is 10,000.** Bases are 6-digit multiples of 10,000 **starting at `100000`** (`100000`,
-`110000`, `120000`, …); rows increment by 1 within the block, so one block holds up to ~10,000 rows.
-The same base may be reused across different suites — safe, because the rows land in different
-tables.
+**Every seed row has an explicit `id` of 8 digits: the 3-digit prefix `/hor-bank-id` handed to the
+writer, then 5 digits of the writer's own.** Ask `/hor-bank-id` for the prefix before writing the
+first id; an orchestrator asks once per feature and passes it to its agents. The five digits are
+the writer's to lay out; the layout used here gives the first to the table's **slot** (`0`-`9`) and
+the last four to the row, so one prefix covers ten tables, and a feature with more takes two slot
+digits.
 
-**Development suites (`development/`)** give each table *within the suite* its own 10,000-step base
-(reused across suites):
+**Development suites (`development/`)** give each table *within the suite* its own slot (reused
+across suites). With the prefix `137`:
 
-| Table position in the suite | id base | example |
+| Table position in the suite | Slot | Example |
 | --- | --- | --- |
-| 1st (root, e.g. `customers` / `admins`) | `100000` | `100001`, `100002`, … |
-| 2nd (`*_basics`) | `110000` | `110001`, … |
-| 3rd (`*_secrets`) | `120000` | `120001`, … |
-| 4th (`*_password_hashes`) | `130000` | `130001`, … |
-| 5th (`*_access_tokens`) | `140000` | `140101`, `140201`, … |
+| 1st (root, e.g. `customers` / `admins`) | `0` | `13700001`, `13700002`, … |
+| 2nd (`*_basics`) | `1` | `13710001`, … |
+| 3rd (`*_secrets`) | `2` | `13720001`, … |
+| 4th (`*_password_hashes`) | `3` | `13730001`, … |
+| 5th (`*_access_tokens`) | `4` | `13740101`, `13740201`, … |
 
-**dev-master master samples** get one 6-digit, 10,000-wide block per file (`100000`, `110000`, …); a
-child table's block sits above its parent's so its FK ids stay readable.
+**dev-master master samples** get one slot per file under the writer's prefix; a child table's slot
+sits above its parent's so its FK ids stay readable.
 
-**Production master (`master-*/`)** is exempt from blocks: ids are small sequential (`1`…`7`) or
-taken from `app/constants` (`AI_PROVIDER.DEFAULT.ID`), because canonical data ids are stable and
+**Production master (`master-*/`)** takes no prefix: ids are small sequential (`1`…`7`) or taken
+from `app/constants` (`AI_PROVIDER.DEFAULT.ID`), because canonical data ids are stable and
 meaningful.
 
 Rules that hold across all of these:
 
-- **Bases are 6 digits (`≥ 100000`).** A `≥ 100000` id exceeds `SMALLINT`'s max (32,767 signed /
-  65,535 unsigned), so a column wrongly declared `SMALLINT` in the migration **overflows and fails
-  at seed time** — the schema mistake is caught while seeding, not in production. Never use a
-  sub-100,000 base.
-- **The step is 10,000.** Allocate the next free 6-digit multiple of 10,000 as a new seeder/table's
-  base; never overlap two blocks that could collide within a single table.
-- **A foreign-key column in a seed holds an id from the referenced table's block**
-  (`software_package_id` → the packages block, `customer_id: 100001`). This is why bases must be
+- **A prefix holds across every table.** `/hor-bank-id` scopes it to the writer, so `13700001` may
+  stand in both `customers` and `admins`; uniqueness has to hold within one table only.
+- **Eight digits, never fewer.** An 8-digit id exceeds `SMALLINT`'s max (32,767 signed / 65,535
+  unsigned), so a column wrongly declared `SMALLINT` in the migration **overflows and fails at seed
+  time**: the schema mistake is caught while seeding, not in production.
+- **A foreign-key column in a seed holds an id from the referenced table's slot**
+  (`customer_id: 13700001`), whatever prefix the parent's writer used. This is why slots must be
   predictable.
-- **Rows increment by 1 within a block**; for hierarchical data, use a **structured id** that still
-  fits inside the 10,000 block (access tokens use `14` + 2-digit customer + 2-digit sequence →
-  `140101`, `140201`, `140202`, all inside the `140000` block).
-- **Why**: ids stay deterministic and non-colliding within a table, so `down` deletes exactly what
-  `up` inserted, cross-seed FKs resolve, and a row's origin is readable from its id. (Blocks are
-  per-table, so reusing `100000` in both `customers` and `admins` is safe.)
+- **Rows increment by 1 within a slot**; for hierarchical data, use a **structured id** that still
+  fits inside the slot (access tokens use slot `4` + 2-digit customer + 2-digit sequence →
+  `13740101`, `13740201`, `13740202`).
+- **A seeder that already holds 6-digit ids keeps them.** The two shapes never share a value, and
+  renumbering breaks every test that names the old ids. New rows take a prefix.
+- **Why**: ids stay deterministic and non-colliding across writers, so `down` deletes exactly what
+  `up` inserted, cross-seed FKs resolve, and a row's writer and table are readable from its id.
 
-Details — the FK-reference and structured-id examples, and the legacy sub-6-digit `dev-master`
-blocks — are in [id-numbering.md](./references/id-numbering.md).
+Details, the FK-reference and structured-id examples among them, are in
+[id-numbering.md](./references/id-numbering.md).
 
 ## 5. Timestamps come from TimestampSeedsSupplier
 
@@ -230,7 +231,7 @@ fixture row exists. Cover, at minimum:
 
 - **Why**: happy-path-only fixtures leave the failure / error / status branches with nothing to
   read, so each test fabricates ad-hoc rows that drift from real data. Label each row's case with a
-  comment and keep it in the suite / id-block scheme (§1, §4) so the block reads as a case list.
+  comment and keep it in the suite / id-slot scheme (§1, §4) so the slot reads as a case list.
 - This applies to `development/` (operational fixtures) only — **not** to master / dev-master, which
   hold canonical config data, not operational case variety.
 
@@ -244,13 +245,13 @@ test fails, distinct values make it obvious which column / seeder is involved, a
 column mix-up from passing silently.
 
 - **id vs FK / related columns**: never let a row's `id` and one of its other columns share a value.
-  The 6-digit 10,000-wide id blocks (§4) already put each table's ids in a different range, so a
-  row's `id` and its FK columns (which hold the *parent* table's block ids) never collide — keep it
-  that way. If `id` is `100001`, a `user_id` on the same row must sit in a different block (e.g. from
-  `110001`), never `100001`.
+  The id slots (§4) already put each table's ids in a different range, so a row's `id` and its FK
+  columns (which hold the *parent* table's slot ids) never collide; keep it that way. If `id` is
+  `13700001`, a `user_id` on the same row must sit in a different slot (e.g. from `13710001`), never
+  `13700001`.
 - **text columns**: columns like `username` and `name` must always hold **different** strings — do
   not reuse one value for both.
-- **Why**: if `id` and `user_id` are both `100001`, a test that accidentally reads `user_id` where it
+- **Why**: if `id` and `user_id` are both `13700001`, a test that accidentally reads `user_id` where it
   meant `id` still finds a matching row and **passes** — a false positive. Distinct values make that
   mistake fail loudly and point straight at the offending seeder (the same reasoning as keeping
   test-case values unique).
@@ -273,8 +274,8 @@ the matching script directly (`npm run db:seed:dev-master`, `db:seed:dev`, or `d
   suites and insert/delete order, async fulfillment, timestamps (§2, §5)
 - [naming.md](./references/naming.md) — `{timestamp}-{6-digit-seq}-{table_name}.cjs`, timestamp /
   creation-order ordering, `_suite`, release-dir naming (§3)
-- [id-numbering.md](./references/id-numbering.md) — the 10,000-wide id-block rule, the block tables,
-  FK references, structured ids, master exemption, legacy blocks (§4); keeping every value distinct
+- [id-numbering.md](./references/id-numbering.md): the 8-digit prefixed id rule, the slot table,
+  FK references, structured ids, master exemption, 6-digit seeders (§4); keeping every value distinct
   across columns so a test mix-up is caught (§7)
 - [development-coverage.md](./references/development-coverage.md) — what rows a `development/` seeder
   must hold: success / failure / error cases and status variety, and per-row case labeling (§6)
