@@ -48,8 +48,8 @@ is the *kind* of data:
 - **`development/`** — **operationally-created data**: rows that in production come into existence at
   runtime through normal operation (customer lists, admin lists, payment lists, orders, …).
   Production never seeds these. They exist purely to give **unit tests** (local + CI) realistic rows
-  to read. They are organized as `*-suite` bundles ([naming.md](./naming.md)) and use the large
-  10,000-wide id blocks ([id-numbering.md](./id-numbering.md)).
+  to read. They are organized as `*-suite` bundles ([naming.md](./naming.md)) and use 8-digit ids
+  from the writer's prefix ([id-numbering.md](./id-numbering.md)).
 
 - **Why keep them separate**: master data is part of the product and ships to production; fixture
   data is test scaffolding and must never reach production. Splitting the directories keeps that
