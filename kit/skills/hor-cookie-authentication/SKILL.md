@@ -29,7 +29,7 @@ You build this **per actor**, on top of the boilerplate's base classes. The boil
 | Encipher | The project's own password hashing tool, and what an application that already hashes keeps instead | [encipher](references/encipher.md) |
 | Migrations | The create-table migrations for the credential and token tables | [migrations](references/migrations.md) |
 | Session clerk | `SessionClerk` — the injected orchestrator over the token tables (`saveSession` / `rotateSession` / `revokeSession` / `findRefreshToken`), returning throwable-save result objects | [session-clerk](references/session-clerk.md) |
-| Refresh-token cookie | The HttpOnly cookie clerk and reading / setting the cookie in the GraphQL context | [cookie-context](references/cookie-context.md) |
+| Refresh-token cookie | The HttpOnly cookie clerk, reading / setting the cookie in the GraphQL context, and how a same-site request on the cookie mutations is handled | [cookie-context](references/cookie-context.md) |
 | Auth resolvers | `signIn` / `signUp` / `signOut` / `renewAccessToken` — token issue, rotation, and reuse detection | [resolvers](references/resolvers.md) |
 | Sign-in guards | The rate limit on the sign-in mutation, mounted as Express middleware because renchan ships none, and the cap on aliased fields of its endpoint | [sign-in-guards](references/sign-in-guards.md) |
 | Auth-filter policy | `schemasToSkipFiltering` + `generateFilterHandler` — which operations are public (cookie) vs header-guarded | [auth-filter](references/auth-filter.md) |
