@@ -60,6 +60,17 @@ git grep -niE "example|sample|scaffold|boilerplate|todo|foobar|test-?only|demo|p
   through `.hora/stack/resolved.json`: an entry of `origins` whose `name` is `furo` is one. There the
   parser is never reported as unused, and removing it turns every request from the frontend into
   `415`.
+- **A recommendation that removes middleware names the transport check to run after the fix.** A
+  parser, a CORS layer or a cookie layer the backend alone never calls may be what the frontend's
+  requests pass through. The recommendation tells whoever applies it to send one request the way
+  the frontend sends it and confirm the answer is not `415` or `400`. For a furo frontend, that is a
+  multipart GraphQL request:
+
+  ```bash
+  curl -sS -o /dev/null -w '%{http_code}\n' \
+    -F 'operations={"query":"{ __typename }"}' -F 'map={}' \
+    http://127.0.0.1:<port>/<graphql-path>
+  ```
 
 ## 21. GraphQL query depth / complexity limits
 
