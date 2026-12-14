@@ -25,6 +25,10 @@ repository.
   digits (a hundred tables of 999 rows) and keeps that layout through the feature.
 - **A prefix holds across every table.** `/hor-bank-id` scopes it to the writer, not to a table, so
   `13700001` may stand in `customers` and in `admins`. Uniqueness has to hold within one table only.
+- **An 8-digit id catches a `SMALLINT` column on MariaDB and MySQL only.** It exceeds `SMALLINT`'s
+  maximum (32,767 signed / 65,535 unsigned), so MariaDB and MySQL in strict mode (their default)
+  refuse the seed insert with error 1264. SQLite stores the id without an error, so only seeding
+  against MariaDB or MySQL, or reading the migration, catches the mistake.
 
 ## Development suites: a slot per table within the suite
 
@@ -86,7 +90,8 @@ taken from `app/constants` (`AI_PROVIDER.DEFAULT.ID`).
 - **Non-colliding across writers**: two features written one after the other both land in the
   tree and load together on the next refresh, and their prefixes keep them apart in every table.
 - **SMALLINT detection**: an 8-digit id overflows a `SMALLINT` column (32,767 signed / 65,535
-  unsigned), so a wrong column type fails at seed time instead of silently truncating.
+  unsigned), so on MariaDB and MySQL in strict mode a wrong column type fails at seed time instead
+  of silently clipping. SQLite stores the id unchanged and catches nothing.
 - **Deterministic**: `down` removes exactly what `up` inserted.
 - **Cross-seed FKs resolve**: a child seed can hard-reference a parent id because the parent's slot
   is known.
