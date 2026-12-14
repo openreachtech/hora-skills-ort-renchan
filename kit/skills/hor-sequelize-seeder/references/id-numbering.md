@@ -1,133 +1,126 @@
-# Id numbering (6-digit, 10,000-wide blocks)
+# Id numbering (8 digits, in the shape `/hor-bank-id` gives)
 
 How seed-row ids are allocated. Referenced from §4 of `SKILL.md`.
 
-## The rule: a 6-digit, 10,000-wide id block per seeder / per table
+## The rule: an 8-digit id from the writer's own prefix
 
-**Every seed row has an explicit `id`, and each table's rows occupy a distinct id block whose step
-is 10,000.** Bases are multiples of 10,000 **at or above `100000`** (6 digits): `100000`, `110000`,
-`120000`, … Rows increment by 1 inside the block, so a block holds up to ~10,000 rows.
+**Every seed row has an explicit `id` of 8 digits: the 3-digit prefix `/hor-bank-id` handed to the
+writer, then 5 digits of the writer's own.** Ask `/hor-bank-id` for the prefix before writing the
+first id. An orchestrator asks once per feature and passes the prefix to every agent writing in the
+repository.
+
+```
+1  3  7  1  0  0  0  1
+└──┬──┘  │  └───┬───┘
+ prefix slot   row
+(/hor-bank-id) (0-9) (0001-9999)
+```
 
 - **Explicit ids, never auto-increment.** `down` deletes by the exact id list
-  (`seeds.map(it => it.id)`), and other seeds' FK columns point at known ids — both need the id to
-  be fixed in the source.
-- **Bases are 6 digits (`≥ 100000`).** Never use a sub-100,000 base (`1000`, `10000`, …). A 6-digit
-  id is larger than `SMALLINT`'s maximum (32,767 signed / 65,535 unsigned), so if a column was
-  mistakenly declared `SMALLINT` in the migration, the seed insert **overflows and fails at seed
-  time** — you catch the schema mistake while running the seeders, not later in production. This is
-  why ids go in the 100,000+ range rather than smaller blocks.
-- **The step is 10,000.** Allocate the next free multiple of 10,000 (at or above 100,000) as a new
-  seeder / table's base; never let two blocks overlap in a way that could collide within a single
-  table.
-- **A base may be reused across suites.** `customers` and `admins` both start at `100000` — safe,
-  because the rows land in different tables. Uniqueness only has to hold *within one table*.
+  (`seeds.map(it => it.id)`), and other seeds' FK columns point at known ids, so both need the id
+  fixed in the source.
+- **The five digits are the writer's to lay out.** The layout below, used in every example here,
+  gives the first digit to the table's slot and the last four to the row, so a slot holds up to 9,999
+  rows and one prefix covers ten tables. A writer whose feature seeds more tables takes two slot
+  digits (a hundred tables of 999 rows) and keeps that layout through the feature.
+- **A prefix holds across every table.** `/hor-bank-id` scopes it to the writer, not to a table, so
+  `13700001` may stand in `customers` and in `admins`. Uniqueness has to hold within one table only.
 
-## Development suites: a base per table within the suite
+## Development suites: a slot per table within the suite
 
-A `development/` suite gives each table *within the suite* its own 10,000-step base, and the same
-bases recur across suites:
+A `development/` suite gives each table *within the suite* its own slot, and the same slots recur
+across suites. With the prefix `137`:
 
-| Table position in the suite | id base | example rows |
+| Table position in the suite | Slot | Example rows |
 | --- | --- | --- |
-| 1st (root — `customers` / `admins`) | `100000` | `100001`, `100002`, … |
-| 2nd (`*_basics`) | `110000` | `110001`, `110002`, … |
-| 3rd (`*_secrets`) | `120000` | `120001`, … |
-| 4th (`*_password_hashes`) | `130000` | `130001`, … |
-| 5th (`*_access_tokens`) | `140000` | `140101`, `140201`, … |
+| 1st (root, `customers` / `admins`) | `0` | `13700001`, `13700002`, … |
+| 2nd (`*_basics`) | `1` | `13710001`, `13710002`, … |
+| 3rd (`*_secrets`) | `2` | `13720001`, … |
+| 4th (`*_password_hashes`) | `3` | `13730001`, … |
+| 5th (`*_access_tokens`) | `4` | `13740101`, `13740201`, … |
 
-## FK columns reference the parent block's ids
+## FK columns reference the parent slot's ids
 
-A seed's foreign-key column holds an id drawn from the referenced table's block, so the reference is
+A seed's foreign-key column holds an id drawn from the referenced table's slot, so the reference is
 readable and stable.
 
 ```js
-// software_package_options rows point at software_packages rows by their block ids
-{ id: 530001, software_package_id: 520001, /* ... */ }
-{ id: 530002, software_package_id: 520002, /* ... */ }
+// software_package_options rows point at software_packages rows by their slot ids
+{ id: 13730001, software_package_id: 13720001, /* ... */ }
+{ id: 13730002, software_package_id: 13720002, /* ... */ }
 
 // customer_basics rows point at customers rows
-{ id: 110001, customer_id: 100001, /* ... */ }
+{ id: 13710001, customer_id: 13700001, /* ... */ }
 ```
 
-- This is why bases must be **predictable**: you allocate the parent's block first, then reference
-  those exact ids from the child block.
+- This is why slots must be **predictable**: you allocate the parent's slot first, then reference
+  those exact ids from the child slot.
+- **A parent written by another writer keeps that writer's prefix.** A child row points at the id
+  the parent's seeder wrote, whatever prefix it carries.
 
-## Hierarchical rows: a structured id inside the block
+## Hierarchical rows: a structured id inside the slot
 
-For rows that fan out per parent, encode the hierarchy into the id while staying **inside the
-10,000 block**. Access tokens use `14` + a 2-digit customer number + a 2-digit sequence:
+For rows that fan out per parent, encode the hierarchy into the row digits while staying **inside
+the slot**. Access tokens use slot `4`, a 2-digit customer number and a 2-digit sequence:
 
 ```js
-{ id: 140101, customer_id: 100001, /* first token of customer 01 */ }
-{ id: 140201, customer_id: 100002, /* first token of customer 02  */ }
-{ id: 140202, customer_id: 100002, /* second token of customer 02 */ }
+{ id: 13740101, customer_id: 13700001, /* first token of customer 01 */ }
+{ id: 13740201, customer_id: 13700002, /* first token of customer 02  */ }
+{ id: 13740202, customer_id: 13700002, /* second token of customer 02 */ }
 ```
 
-- `140101` … `143001` all sit inside the `140000` block, so the structuring does not break the
-  block rule.
+- `13740101` … `13743001` all sit inside slot `4`, so the structuring does not break the slot rule.
 
 ## Production master is exempt
 
-`master-*/` canonical data does **not** use the 6-digit 10,000-wide blocks. Its ids are small
-sequential (`1`…`7`) or taken from `app/constants` (`AI_PROVIDER.DEFAULT.ID`).
+`master-*/` canonical data does **not** take a prefix. Its ids are small sequential (`1`…`7`) or
+taken from `app/constants` (`AI_PROVIDER.DEFAULT.ID`).
 
-- **Why exempt**: master ids are part of the product — stable, meaningful, and often referenced by
-  application code through a constant. A big fixture block would obscure that. Blocks are for
-  *fixture* data (`development/`, and dev-only samples in `dev-master/`), where the goal is
-  non-collision, traceability, and (via the 6-digit range) catching a `SMALLINT` mistake, rather
-  than a meaningful value.
+- **Why exempt**: master ids are part of the product, stable and meaningful, and often referenced
+  by application code through a constant. An 8-digit fixture id would obscure that. Prefixes are
+  for *fixture* data (`development/`, and dev-only samples in `dev-master/`), where the goal is
+  non-collision, traceability, and catching a `SMALLINT` mistake, rather than a meaningful value.
 
-## Why 6-digit blocks at all
+## Why 8-digit prefixed ids
 
-- **SMALLINT detection**: a `≥ 100000` id overflows a `SMALLINT` column, so a wrong column type
-  fails at seed time instead of silently truncating.
+- **Non-colliding across writers**: two features written one after the other both land in the
+  tree and load together on the next refresh, and their prefixes keep them apart in every table.
+- **SMALLINT detection**: an 8-digit id overflows a `SMALLINT` column (32,767 signed / 65,535
+  unsigned), so a wrong column type fails at seed time instead of silently truncating.
 - **Deterministic**: `down` removes exactly what `up` inserted.
-- **Non-colliding within a table**: two seeders never fight over an id in the same table.
-- **Cross-seed FKs resolve**: a child seed can hard-reference a parent id because the parent's block
+- **Cross-seed FKs resolve**: a child seed can hard-reference a parent id because the parent's slot
   is known.
-- **Traceable**: a row's id tells you which seeder / table it came from at a glance.
+- **Traceable**: a row's id names the writer (its prefix) and the table (its slot) at a glance.
 
 ## Keep different columns' values distinct (so a test mix-up is caught)
 
-Beyond ids, choose seed values so that **the same value never appears in two different columns**. The
-block scheme already does this for ids — a row's `id` (its own table's block) and its FK columns
-(the *parent* table's block) always fall in different ranges, so they never share a value. Extend the
+Beyond ids, choose seed values so that **the same value never appears in two different columns**.
+The slots already do this for ids: a row's `id` (its own table's slot) and its FK columns (the
+*parent* table's slot) always differ in the slot digit, so they never share a value. Extend the
 same discipline to every column.
 
 - **id vs same-row FK / numeric columns**: keep them in different ranges. If a row's `id` is
-  `100001`, a `user_id` on that row must sit in a different block (e.g. from `110001`), never
-  `100001`. With the 6-digit 10,000-wide blocks this is automatic (`id: 110001` alongside
-  `customer_id: 100001`) — do not flatten them back onto the same value.
+  `13700001`, a `user_id` on that row must sit in another slot (e.g. from `13710001`), never
+  `13700001`. With the slots this is automatic (`id: 13710001` alongside `customer_id: 13700001`),
+  so do not flatten them back onto the same value.
 - **text columns**: give `username` and `name` (or any two string columns) **different** values;
   never reuse one string for both.
-- **Why**: if `id` and `user_id` are both `100001`, a unit test that accidentally reads `user_id`
-  where it meant `id` still matches a row and **passes** — a false positive that hides the bug.
+- **Why**: if `id` and `user_id` are both `13700001`, a unit test that accidentally reads `user_id`
+  where it meant `id` still matches a row and **passes**, a false positive that hides the bug.
   Distinct values make the mistake fail loudly, and make it obvious, from the value in the failure
   output, which seeder and column are involved. (This is the seeder counterpart of keeping test-case
   values unique.)
 
 ```js
-// Bad example (id == user_id, and username == name — a column mix-up would pass silently)
-{ id: 100001, user_id: 100001, username: 'taro', name: 'taro' }
+// Bad example (id == user_id, and username == name, so a column mix-up would pass silently)
+{ id: 13700001, user_id: 13700001, username: 'taro', name: 'taro' }
 
 // Good example (every column in its own value range / space)
-{ id: 110001, user_id: 100001, username: 'user-110001', name: 'Alpha Taro' }
+{ id: 13710001, user_id: 13700001, username: 'user-13710001', name: 'Alpha Taro' }
 ```
 
-## Blocks already in use
+## Seeders written before the prefix
 
-These tables already occupy the following 6-digit blocks; do not reuse a base for a new seeder in
-the same table:
-
-| Table | id base |
-| --- | --- |
-| `content_plan_rates` | `500000` |
-| `content_benchmark_samples` | `510000` |
-| `software_packages` | `520000` |
-| `software_package_options` | `530000` |
-| `integration_clients` | `600000` |
-
-- A child table's block sits above its parent's so FK ids stay readable
-  (`software_package_options` `530000` references `software_packages` `520000`).
-- Older seeders that were written before the 6-digit rule and still sit on a narrower / sub-6-digit
-  block should be renumbered into a 6-digit block (above) the next time they are touched.
+**A seeder that already holds 6-digit ids keeps them.** A 6-digit id never equals an 8-digit one, so
+the two shapes cannot collide in one table, and renumbering would break every test that names the
+old ids. A new seeder, and a new row added to an old one, takes an 8-digit id from a prefix.

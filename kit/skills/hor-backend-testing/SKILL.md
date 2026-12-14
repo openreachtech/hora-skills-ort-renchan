@@ -3,10 +3,10 @@ name: hor-backend-testing
 description: >
   Organize and run the backend repository's tests: where a test file goes (tests/__tests__ for
   tests that do not write to the database, tests/_orders for tests that do), how run order among
-  DB-writing tests is guaranteed, how to run the whole suite or a single test, and the purity
-  rules for tests and their doubles. Use whenever the user asks where to place a test, how to
-  guarantee test order, how to run tests, or how to keep tests pure. Manual E2E verification is
-  out of scope.
+  DB-writing tests is guaranteed, how to run the whole suite or a single test with one run per
+  database, and the purity rules for tests and their doubles. Use when asked where to place a
+  test, how to guarantee test order, how to run tests, or how to keep tests pure. Manual E2E
+  verification is out of scope.
 ---
 
 # Backend Testing
@@ -71,6 +71,11 @@ Details, the barrel example, and the per-category workflow snippet are in
   (MariaDB, MySQL or PostgreSQL) instead of SQLite **requires that database running locally**,
   selected with `NODE_ENV=live`. Test against the one the specification names, never another
   database of the same family. How that database is stood up is not part of this convention.
+- **One run per database at a time.** `npm run test` drops the database before it seeds, so a run
+  started while another runs in the same checkout deletes the other's data mid-run, and both fail
+  for no fault of the code. The local database is a SQLite file inside the checkout, so a second
+  run at once goes in a checkout of its own (`git worktree add`). The live database is one per
+  machine, so a live run waits for any other.
 - **Parallelism × per-worker heap must fit in real memory.** Jest runs one worker per core by
   default, and `--max-old-space-size` is **not a reservation — it is how far the GC may be
   deferred**, so a value the machine cannot actually give lets every worker grow until it crashes
@@ -80,7 +85,7 @@ Details, the barrel example, and the per-category workflow snippet are in
   machine.
 
 The exact commands, the suite runner's steps, the fast single-test loop with the piecemeal DB
-reset, and how to size the worker/heap budget are in
+reset, keeping two runs off one database, and how to size the worker/heap budget are in
 [running-tests.md](./references/running-tests.md).
 
 ## 3. Test purity & test doubles
@@ -112,7 +117,8 @@ The rule with good/avoid examples, and the mocks/tools layout, are in
   DB-writing tests need ordering, the `_.test.js` order barrel, cross-category isolation via
   per-category CI workflows (§1)
 - [running-tests.md](./references/running-tests.md) — the whole-suite runner and what it does, running
-  a single test with the dev/master seed sets, resetting the database piecemeal, sizing the
+  a single test with the dev/master seed sets, resetting the database piecemeal, keeping two runs
+  off one database, sizing the
   parallelism × heap budget against real memory, and what a live (real-dialect) run requires (§2)
 - [purity-and-mocks.md](./references/purity-and-mocks.md) — no-new-logic and only-tested-code rules
   with good/avoid examples, and the `tests/mocks` / `tests/tools` layout where doubles are themselves

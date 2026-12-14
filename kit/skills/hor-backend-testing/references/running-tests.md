@@ -22,6 +22,37 @@ npm run test
 Because the suite re-seeds up front, a green full run proves the tests pass **from a clean database in
 the committed order**. It is the authoritative run — and the slowest.
 
+## Two runs never share one database
+
+`npm run test` starts by dropping the database, so a second run started while the first is still
+going deletes the rows the first is reading, and both fail for no fault of the code. The fast loop
+below and the piecemeal resets write to the same database too.
+
+- **One checkout, one run at a time.** The local database is the SQLite file the `development` entry
+  of `sequelize/config.cjs` names (`sequelize/storage/development.sqlite3`), a path inside the
+  checkout, so a second checkout has a database of its own. Run two at once from two checkouts:
+
+  ```bash
+  git worktree add ../<repo>--<topic> <branch>
+  ```
+
+- **The live database is one per machine.** `NODE_ENV=live` connects to one server on
+  `127.0.0.1`, whichever checkout runs, so a live run waits until no other live run is going.
+- **A runner can refuse the second run itself.** `mkdir` is atomic, so a lock directory taken at the
+  start and released on exit makes a second start in the same checkout stop at once instead of
+  dropping the first one's data. A fresh checkout has no `sequelize/storage/` yet, so the parent is
+  made first:
+
+  ```bash
+  LOCK="$(dirname "$0")/sequelize/storage/.test-run.lock"
+  mkdir -p "$(dirname "$LOCK")"
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    echo "another test run is using this checkout's database ($LOCK)" >&2
+    exit 1
+  fi
+  trap 'rmdir "$LOCK"' EXIT
+  ```
+
 ## Parallelism and memory: the worker budget
 
 Jest runs test files in **parallel workers** — roughly one per core by default — and each worker is
