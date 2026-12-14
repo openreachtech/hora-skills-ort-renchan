@@ -16,9 +16,9 @@ Any endpoint that accepts an uploaded file must validate it in **three** ways. C
 
 ```bash
 # Find upload handling (adapt to the stack: multer, busboy, formidable, GraphQL Upload, framework multipart):
-git grep -nE "multer|busboy|formidable|multipart|createReadStream|GraphQLUpload|Upload\b|fileFields|\.file\b|\.files\b" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "multer|busboy|formidable|multipart|createReadStream|GraphQLUpload|Upload([^[:alnum:]_]|$)|fileFields|\.files?([^[:alnum:]_]|$)" -- '*.js' '*.ts' '*.cjs' | head
 # Evidence of type/content/size validation near uploads:
-git grep -nE "mimetype|mime-type|content-type|fileFilter|magic|%PDF|signature|limits?\s*:|maxFileSize|fileSize|allowed.*[Tt]ype" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "mimetype|mime-type|content-type|fileFilter|magic|%PDF|signature|limits?[[:space:]]*:|maxFileSize|fileSize|allowed.*[Tt]ype" -- '*.js' '*.ts' '*.cjs' | head
 ```
 
 - **FINDING (MEDIUM):** an upload endpoint that validates size only, or trusts the client-declared
@@ -40,7 +40,7 @@ feature.
 
 ```bash
 # Enumerate all operations, then reconcile against features actually in use:
-git grep -nE "\.(get|post|put|patch|delete)\(\s*['\"]/|type (Query|Mutation|Subscription)|@(Query|Mutation|Subscription|Get|Post|Put|Patch|Delete)\(|static get schema|routePath" -- '*.js' '*.ts' '*.cjs' '*.graphql'
+git grep -nE "\.(get|post|put|patch|delete)\([[:space:]]*['\"]/|type (Query|Mutation|Subscription)|@(Query|Mutation|Subscription|Get|Post|Put|Patch|Delete)\(|static get schema|routePath" -- '*.js' '*.ts' '*.cjs' '*.graphql'
 # Names that smell like scaffolding / examples / unused features:
 git grep -niE "example|sample|scaffold|boilerplate|todo|foobar|test-?only|demo|playground" -- '*.js' '*.ts' '*.cjs' '*.graphql' | head
 ```
@@ -77,7 +77,7 @@ file paths, or SQL — these leak implementation detail useful to an attacker. D
 logs (via the redacting logger, check 5), not the HTTP / GraphQL response.
 
 ```bash
-git grep -nE "stack|err\.stack|error\.stack|formatError|maskError|debug\s*:\s*true|NODE_ENV|sendError|res\.(json|send)\(\s*err" -- '*.js' '*.ts' '*.cjs' | head
+git grep -nE "stack|err\.stack|error\.stack|formatError|maskError|debug[[:space:]]*:[[:space:]]*true|NODE_ENV|sendError|res\.(json|send)\([[:space:]]*err" -- '*.js' '*.ts' '*.cjs' | head
 ```
 
 - **Make it actionable:** determine what the client actually receives in **production**. A GraphQL
