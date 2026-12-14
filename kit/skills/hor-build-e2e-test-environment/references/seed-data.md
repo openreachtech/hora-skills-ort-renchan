@@ -89,26 +89,26 @@ module.exports = require('../<production-master-dir>/<same-name>.cjs')
 - **Stack-only master samples** (rows production creates through an admin screen rather than seeding)
   belong here too, as their own files with their own ids.
 
-## Ids come from a reserved band
+## Ids come from a prefix of their own
 
-Follow the project's existing id rule — every row carries an **explicit** id, blocks are 10,000 wide
-— but allocate the stack's blocks from a **band of their own**, starting above every block the other
-seed sets already occupy:
+Follow the project's existing id rule (every row carries an **explicit** 8-digit id, a prefix
+`/hor-bank-id` hands out, then a table slot and a row), and take the stack's prefix from
+`/hor-bank-id` under a requester id of its own, `<stack-env>`. No other seed set holds that prefix:
 
-| Seed set | Id band | Example bases |
+| Seed set | Id prefix | Example ids |
 | --- | --- | --- |
-| unit-test fixtures (the project's ordinary set) | the blocks the project's seeder convention already allocates | `100000`, `110000`, `120000`, … |
-| **E2E fixtures (`<stack-env>/`)** | **a band of their own, above all of those** | `800000`, `810000`, `820000`, … |
-| E2E master samples (`<stack-env>-master/`) | the same band, above their parent's block | |
+| unit-test fixtures (the project's ordinary set) | the prefixes their writers hold | `13700001`, `13710001`, … |
+| **E2E fixtures (`<stack-env>/`)** | **a prefix of their own, asked for as `<stack-env>`** | `21400001`, `21410001`, … |
+| E2E master samples (`<stack-env>-master/`) | the same prefix, in a slot above their parent's | |
 
-- **A row's origin is then readable from its id.** An id from the E2E band, seen on a screen or in a
-  log, says immediately which seed set put it there — worth a lot when the same table is filled by
-  two sets in two environments.
+- **A row's origin is then readable from its id.** An id with the E2E prefix, seen on a screen or in
+  a log, says immediately which seed set put it there, which is worth a lot when the same table is
+  filled by two sets in two environments.
 - **The two sets cannot collide on primary key** even if both are somehow applied to one database, so
   the mistake surfaces as unexpected *rows* rather than as an insert failure halfway through.
-- **Foreign-key columns still hold an id from the referenced table's block**, and the band applies to
-  the referenced block too — an E2E row points at E2E rows, not at unit-test rows.
-- Re-exported production master files keep the **production** ids (small and meaningful). The band
+- **Foreign-key columns still hold an id from the referenced table's slot**, and the prefix applies
+  to the referenced row too: an E2E row points at E2E rows, not at unit-test rows.
+- Re-exported production master files keep the **production** ids (small and meaningful). The prefix
   applies only to rows this set introduces.
 
 ## Seeds insert rows, not files
