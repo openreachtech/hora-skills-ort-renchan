@@ -13,9 +13,10 @@ is 10,000.** Bases are multiples of 10,000 **at or above `100000`** (6 digits): 
   be fixed in the source.
 - **Bases are 6 digits (`≥ 100000`).** Never use a sub-100,000 base (`1000`, `10000`, …). A 6-digit
   id is larger than `SMALLINT`'s maximum (32,767 signed / 65,535 unsigned), so if a column was
-  mistakenly declared `SMALLINT` in the migration, the seed insert **overflows and fails at seed
-  time** — you catch the schema mistake while running the seeders, not later in production. This is
-  why ids go in the 100,000+ range rather than smaller blocks.
+  mistakenly declared `SMALLINT` in the migration, MariaDB and MySQL in strict mode (their default)
+  refuse the seed insert with error 1264, and the mistake **fails at seed time**. SQLite stores the
+  id without an error, so only seeding against MariaDB or MySQL, or reading the migration, catches
+  it. This is why ids go in the 100,000+ range rather than smaller blocks.
 - **The step is 10,000.** Allocate the next free multiple of 10,000 (at or above 100,000) as a new
   seeder / table's base; never let two blocks overlap in a way that could collide within a single
   table.
@@ -79,8 +80,9 @@ sequential (`1`…`7`) or taken from `app/constants` (`AI_PROVIDER.DEFAULT.ID`).
 
 ## Why 6-digit blocks at all
 
-- **SMALLINT detection**: a `≥ 100000` id overflows a `SMALLINT` column, so a wrong column type
-  fails at seed time instead of silently truncating.
+- **SMALLINT detection**: a `≥ 100000` id overflows a `SMALLINT` column, so on MariaDB and MySQL
+  in strict mode a wrong column type fails at seed time instead of silently clipping. SQLite stores
+  the id unchanged and catches nothing.
 - **Deterministic**: `down` removes exactly what `up` inserted.
 - **Non-colliding within a table**: two seeders never fight over an id in the same table.
 - **Cross-seed FKs resolve**: a child seed can hard-reference a parent id because the parent's block
