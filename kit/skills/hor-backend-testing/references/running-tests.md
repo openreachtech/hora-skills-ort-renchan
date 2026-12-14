@@ -40,10 +40,12 @@ below and the piecemeal resets write to the same database too.
   `127.0.0.1`, whichever checkout runs, so a live run waits until no other live run is going.
 - **A runner can refuse the second run itself.** `mkdir` is atomic, so a lock directory taken at the
   start and released on exit makes a second start in the same checkout stop at once instead of
-  dropping the first one's data:
+  dropping the first one's data. A fresh checkout has no `sequelize/storage/` yet, so the parent is
+  made first:
 
   ```bash
   LOCK="$(dirname "$0")/sequelize/storage/.test-run.lock"
+  mkdir -p "$(dirname "$LOCK")"
   if ! mkdir "$LOCK" 2>/dev/null; then
     echo "another test run is using this checkout's database ($LOCK)" >&2
     exit 1
