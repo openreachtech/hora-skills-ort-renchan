@@ -186,8 +186,12 @@ Rules that hold across all of these:
 - **A prefix holds across every table.** `/hor-bank-id` scopes it to the writer, so `13700001` may
   stand in both `customers` and `admins`; uniqueness has to hold within one table only.
 - **Eight digits, never fewer.** An 8-digit id exceeds `SMALLINT`'s max (32,767 signed / 65,535
-  unsigned), so a column wrongly declared `SMALLINT` in the migration **overflows and fails at seed
-  time**: the schema mistake is caught while seeding, not in production.
+  unsigned). MariaDB and MySQL refuse it with error 1264 in strict mode, which their default
+  `sql_mode` turns on, so there a column wrongly declared `SMALLINT` in the migration **fails at
+  seed time**. With strict mode off they store the clipped maximum and only warn. SQLite stores the
+  id without an error, because its `SMALLINT` column holds any integer, so seeding the SQLite dev
+  database never catches the mistake. Seeding against MariaDB or MySQL catches it, and so does
+  reading the column types in the migration.
 - **A foreign-key column in a seed holds an id from the referenced table's slot**
   (`customer_id: 13700001`), whatever prefix the parent's writer used. This is why slots must be
   predictable.
