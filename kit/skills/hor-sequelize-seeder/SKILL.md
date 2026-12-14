@@ -183,9 +183,12 @@ meaningful.
 Rules that hold across all of these:
 
 - **Bases are 6 digits (`≥ 100000`).** A `≥ 100000` id exceeds `SMALLINT`'s max (32,767 signed /
-  65,535 unsigned), so a column wrongly declared `SMALLINT` in the migration **overflows and fails
-  at seed time** — the schema mistake is caught while seeding, not in production. Never use a
-  sub-100,000 base.
+  65,535 unsigned). MariaDB and MySQL refuse it with error 1264 in strict mode, which their default
+  `sql_mode` turns on, so there a column wrongly declared `SMALLINT` in the migration **fails at
+  seed time**. With strict mode off they store the clipped maximum and only warn. SQLite stores the
+  id without an error, because its `SMALLINT` column holds any integer, so seeding the SQLite dev
+  database never catches the mistake. Seeding against MariaDB or MySQL catches it, and so does
+  reading the column types in the migration. Never use a sub-100,000 base.
 - **The step is 10,000.** Allocate the next free 6-digit multiple of 10,000 as a new seeder/table's
   base; never overlap two blocks that could collide within a single table.
 - **A foreign-key column in a seed holds an id from the referenced table's block**
