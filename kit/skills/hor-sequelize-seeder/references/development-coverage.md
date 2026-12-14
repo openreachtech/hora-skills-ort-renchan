@@ -2,7 +2,7 @@
 
 How to decide *what rows* a `development/` seeder holds. Referenced from §6 of `SKILL.md`.
 For where `development/` sits among the directories see
-[directory-structure.md](./directory-structure.md); for the suite / id-block mechanics see
+[directory-structure.md](./directory-structure.md); for the suite / id-slot mechanics see
 [naming.md](./naming.md) and [id-numbering.md](./id-numbering.md).
 
 ## Seed every case the app can produce, not just the happy path
@@ -37,27 +37,27 @@ so a test author can pick the right one at a glance.
 
 - Add a short comment per row (or per group of rows) naming the case
   (`// active`, `// suspended`, `// payment failed`, `// orphaned — error path`).
-- Keep the rows inside the suite structure and the 10,000-wide id block
-  ([id-numbering.md](./id-numbering.md)); group a status's rows on adjacent ids so the block reads as
+- Keep the rows inside the suite structure and the table's id slot
+  ([id-numbering.md](./id-numbering.md)); group a status's rows on adjacent ids so the slot reads as
   a case list.
 
 ```js
 // Good example (a customers suite covering the status range, plus a failure / error row)
 const seeds = [
-  { id: 100001, status: 'active', /* ... */ },     // active — normal
-  { id: 100002, status: 'pending', /* ... */ },    // pending — awaiting approval
-  { id: 100003, status: 'suspended', /* ... */ },  // suspended — blocked by an admin
-  { id: 100004, status: 'withdrawn', /* ... */ },  // withdrawn — soft-left
-  { id: 100005, status: 'active', /* ... */ },     // active but a downstream op will fail (failure-case source)
-  { id: 100006, status: 'active', /* ... */ },     // relation intentionally missing (error path)
+  { id: 13700001, status: 'active', /* ... */ },     // active, normal
+  { id: 13700002, status: 'pending', /* ... */ },    // pending, awaiting approval
+  { id: 13700003, status: 'suspended', /* ... */ },  // suspended, blocked by an admin
+  { id: 13700004, status: 'withdrawn', /* ... */ },  // withdrawn, soft-left
+  { id: 13700005, status: 'active', /* ... */ },     // active but a downstream op will fail (failure-case source)
+  { id: 13700006, status: 'active', /* ... */ },     // relation intentionally missing (error path)
 ]
 ```
 
 ```js
 // Bad example (only the happy path — suspended / withdrawn / failure / error branches have no fixture)
 const seeds = [
-  { id: 100001, status: 'active', /* ... */ },
-  { id: 100002, status: 'active', /* ... */ },
+  { id: 13700001, status: 'active', /* ... */ },
+  { id: 13700002, status: 'active', /* ... */ },
 ]
 ```
 

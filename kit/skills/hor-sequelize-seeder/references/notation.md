@@ -59,11 +59,11 @@ const seeds = [
 ```
 
 ```js
-// FK columns are snake_case and hold an id from the referenced table's block
+// FK columns are snake_case and hold an id from the referenced table's slot
 const seeds = [
-  { id: 530001, software_package_id: 520001, name: 'Email integration', additional_cost: 500000, is_active: true },
-  { id: 530002, software_package_id: 520001, name: 'Advanced reporting', additional_cost: 800000, is_active: true },
-  { id: 530003, software_package_id: 520002, name: 'Multi-currency', additional_cost: 1000000, is_active: true },
+  { id: 13730001, software_package_id: 13720001, name: 'Email integration', additional_cost: 500000, is_active: true },
+  { id: 13730002, software_package_id: 13720001, name: 'Advanced reporting', additional_cost: 800000, is_active: true },
+  { id: 13730003, software_package_id: 13720002, name: 'Multi-currency', additional_cost: 1000000, is_active: true },
 ]
 ```
 
@@ -98,7 +98,7 @@ MariaDB, MySQL and SQLite move an `AUTO_INCREMENT` counter past an explicit id o
 `bulkInsert` with explicit ids never calls `nextval()`. The first row the app creates then asks the
 sequence for `1`, which seeded row `1` already holds, and the insert fails with
 `duplicate key value violates unique constraint "<table>_pkey"`. Master ids `1`...`7` collide at
-once; a `100001` block collides after 100,000 inserts. Advance the sequence for every seeded table.
+once; a `13700001` id collides after 13,700,000 inserts. Advance the sequence for every seeded table.
 
 ```js
 module.exports = {
