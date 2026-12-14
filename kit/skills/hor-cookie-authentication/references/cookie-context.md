@@ -51,3 +51,12 @@ buildRefreshTokenCookieOptionHash () {
 ## Reading is not authenticating
 
 `extractRefreshToken()` only reads the value. **Only `renewAccessToken` and `signOut` may treat it as a credential** — every other operation authenticates by the access-token header ([auth-filter](./auth-filter.md)).
+
+## A same-site request on the cookie mutations
+
+**A page on the same site can call `renewAccessToken` and `signOut`, and the skill accepts that.** `SameSite=lax` sends the cookie on every request from the same site, and the browser sends a cross-origin `multipart/form-data` POST without a preflight, because that content type needs none. So a page on another subdomain of the same registrable domain can sign the user out or rotate the refresh token.
+
+- **It cannot read the answer.** CORS answers only the frontend's origin, so the fresh access token never reaches that page. At worst the session ends, and the user signs in again.
+- **`SameSite=strict` changes nothing here.** It holds the cookie back from a cross-site request, and this one is same-site.
+
+**Where a page on the same site is not trusted**, such as a subdomain another party runs, refuse the request before any resolver runs. Put an Express middleware first in the engine's `collectMiddleware()` ([[hor-graphql-server-engine]], §6) that answers `403` to a request whose `Origin` header is present and is not the frontend's own. A browser sends `Origin` on every cross-origin POST, so the check stops exactly these requests and leaves a tool that sends none alone.
