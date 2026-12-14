@@ -74,5 +74,5 @@ AppGraphqlServerBuilder.createAsync({
 - **Nothing the usual server runs changes.** The default precedence, the usual entry, the pm2 config and every production path stay as they are, and none of them imports this entry. The usual server is the actual launch target
 - **The port is one the usual servers do not take**, on `127.0.0.1` like theirs
 - **No filter runs on this target.** An engine attaches its filters, the access check among them, only to operations the actual pool names. A refusal from a filter is evidence of the actual target alone
-- **A REST renderer has no stub pool**, so this target serves GraphQL operations only
+- **A REST renderer has no stub pool**, so this target serves GraphQL operations only. A checkpoint that needs a stub-only answer takes a REST endpoint's answer from a double on the frontend side instead, one that answers the response shape the route table in `.hora/contracts/<version>/<server>.md` states, and records that the double answered it, not this target. The endpoint's first answer from the backend comes from the actual launch target
 - **Check which implementation answered, never only that one did.** Ask both targets an operation both pools hold, and expect the stub's literal from this one
