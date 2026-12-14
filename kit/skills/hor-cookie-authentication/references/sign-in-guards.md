@@ -30,7 +30,9 @@ collectMiddleware () {
 
 - **It comes after the body parsers.** Only then does `req.body.query` hold the document, whether the request arrived as JSON or as `multipart/form-data`.
 - **It counts every request whose document names `signIn`.** A query that only mentions the word is counted too, which errs on the side of the limit. A request cannot call `signIn` without naming it.
-- **It keys on the address Express trusts.** Behind a proxy, set `trust proxy` to the proxy chain, or one client rotating `X-Forwarded-For` counts as many (`/hor-security-audit`, check 11).
+- **It keys on `req.ip`, which `trust proxy` decides.** Set it to the proxies in front of the app, by hop count (`app.set('trust proxy', 1)` behind one) or by their addresses, and both ways of getting it wrong fail in opposite directions (`/hor-security-audit`, check 11):
+  - **Left unset behind a proxy**, `req.ip` is the proxy's address, so every user shares one limit and one attacker's attempts lock everybody out. `express-rate-limit` logs `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`.
+  - **Set to `true`, or to more hops than there are proxies**, `req.ip` is read from `X-Forwarded-For` as the client wrote it, so a client that changes the header on every request is never limited. `express-rate-limit` logs `ERR_ERL_PERMISSIVE_TRUST_PROXY` for `true`.
 - **A WebSocket never passes through it.** On the endpoint that holds `signIn`, turn the socket off with `config.graphqlServer.skipsWebSocket: true` when it serves no subscription, or refuse `signIn` in `onSubscribe` ([[hor-graphql-server-engine]], §9).
 - **One request is still many attempts without the alias cap below.** The limiter counts requests, and aliases put several `signIn` fields into one.
 
@@ -39,6 +41,11 @@ collectMiddleware () {
 **The endpoint that holds `signIn` caps the aliased fields of one document.** `a1: signIn(...) a2: signIn(...)` checks one password per alias, so a document with a thousand aliases is a thousand attempts the rate limit counts once. `@openreachtech/renchan` caps the depth of a document (`maxDocumentDepth`) but not its aliases, so the engine adds a request validator of its own beside the depth cap. The request validators and the `BaseGraphqlRequestValidator` export arrived in `@openreachtech/renchan` `2.10.0`:
 
 ```js
+import {
+  isExecutableDefinitionNode,
+  Kind,
+} from 'graphql'
+
 import {
   BaseGraphqlRequestValidator,
 } from '@openreachtech/renchan'
@@ -63,11 +70,15 @@ export default class TooManyAliasesGraphqlRequestValidator extends BaseGraphqlRe
     return /** @type {typeof TooManyAliasesGraphqlRequestValidator} */ (this.constructor)
   }
 
-  /** @override */
+  /**
+   * @override
+   * @returns {import('graphql').ValidationRule}
+   */
   defineValidationRule () {
     return context => ({
       Document: node => {
         const aliasCount = node.definitions
+          .filter(it => isExecutableDefinitionNode(it))
           .reduce((count, it) => count + this.countAliases({ selectionSet: it.selectionSet }), 0)
 
         if (aliasCount <= this.Ctor.maxAliasCount) {
@@ -87,7 +98,7 @@ export default class TooManyAliasesGraphqlRequestValidator extends BaseGraphqlRe
   }
 
   /**
-   * Count the aliased fields under a selection set, fragments included where they are defined.
+   * Count the aliased fields under a selection set.
    *
    * @param {{
    *   selectionSet: import('graphql').SelectionSetNode | undefined
@@ -98,9 +109,29 @@ export default class TooManyAliasesGraphqlRequestValidator extends BaseGraphqlRe
     selectionSet,
   }) {
     return (selectionSet?.selections ?? [])
-      .reduce((count, it) => count
-        + (it.alias ? 1 : 0)
-        + this.countAliases({ selectionSet: it.selectionSet }), 0)
+      .reduce((count, it) => count + this.countSelectionAliases({ selection: it }), 0)
+  }
+
+  /**
+   * Count the aliased fields of one selection; a fragment spread counts where it is defined.
+   *
+   * @param {{
+   *   selection: import('graphql').SelectionNode
+   * }} params - Parameters.
+   * @returns {number}
+   */
+  countSelectionAliases ({
+    selection,
+  }) {
+    if (selection.kind === Kind.FRAGMENT_SPREAD) {
+      return 0
+    }
+
+    const ownAliasCount = selection.kind === Kind.FIELD && selection.alias
+      ? 1
+      : 0
+
+    return ownAliasCount + this.countAliases({ selectionSet: selection.selectionSet })
   }
 }
 ```
