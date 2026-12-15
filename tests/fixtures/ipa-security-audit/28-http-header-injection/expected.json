@@ -2,7 +2,9 @@
   "check": 28,
   "referenceFile": "kit/skills/hor-security-audit/references/application-surface.md",
   "rule": "## 28. HTTP header injection (CRLF)",
-  "sample": "res.setHeader('Content-Disposition', `attachment; filename=\"${req.query.name}\"`)",
+  "samples": [
+    "res.setHeader('Content-Disposition', `attachment; filename=\"${req.query.name}\"`)"
+  ],
   "cases": {
     "vulnerable": {
       "verdict": "FINDING",

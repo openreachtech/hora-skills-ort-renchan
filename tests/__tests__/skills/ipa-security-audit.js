@@ -2,8 +2,14 @@ import {
   spawnSync,
 } from 'node:child_process'
 import {
+  mkdtempSync,
   readFileSync,
+  rmSync,
+  writeFileSync,
 } from 'node:fs'
+import {
+  tmpdir,
+} from 'node:os'
 import {
   join,
 } from 'node:path'
@@ -51,12 +57,37 @@ function extractCheckSection ({
   return referenceContent.slice(start, nextHeadingOffset)
 }
 
+function unescapeBashDoubleQuotes ({
+  raw,
+}) {
+  return raw.replace(/\\(["$`\\])/gu, '$1')
+}
+
 function extractGrepPatterns ({
   sectionText,
 }) {
   const matches = sectionText.matchAll(/git grep -nE "((?:[^"\\]|\\.)*)"/gu)
 
-  return Array.from(matches, match => match[1].replace(/\\"/gu, '"'))
+  return Array.from(matches, match => unescapeBashDoubleQuotes({ raw: match[1] }))
+}
+
+function runGitGrep ({
+  pattern,
+  sample,
+}) {
+  const workDir = mkdtempSync(join(tmpdir(), 'ipa-audit-grep-'))
+
+  try {
+    const sampleFile = join(workDir, 'sample.txt')
+    writeFileSync(sampleFile, `${sample}\n`, 'utf8')
+
+    return spawnSync('git', ['grep', '--no-index', '-nE', pattern, '--', 'sample.txt'], {
+      cwd: workDir,
+      encoding: 'utf8',
+    })
+  } finally {
+    rmSync(workDir, { recursive: true, force: true })
+  }
 }
 
 describe('kit/skills/hor-security-audit/SKILL.md', () => {
@@ -134,7 +165,7 @@ describe('kit/skills/hor-security-audit/SKILL.md', () => {
 })
 
 describe('tests/fixtures/ipa-security-audit/*/expected.json', () => {
-  describe('rule and verdict conditions pinned to reference files', () => {
+  describe('rule, severity, and verdict conditions pinned to reference files', () => {
     const cases = checkSlugs.map(slug => ({ input: slug }))
 
     test.each(cases)('$input', ({ input }) => {
@@ -148,15 +179,15 @@ describe('tests/fixtures/ipa-security-audit/*/expected.json', () => {
       expect(sectionText)
         .toContain(expectation.rule)
       expect(sectionText)
-        .toContain(expectation.cases.vulnerable.condition)
+        .toContain(`**${expectation.cases.vulnerable.verdict} (${expectation.cases.vulnerable.severity}):** ${expectation.cases.vulnerable.condition}`)
       expect(sectionText)
-        .toContain(expectation.cases.clean.condition)
+        .toContain(`**${expectation.cases.clean.verdict}:** ${expectation.cases.clean.condition}`)
       expect(sectionText)
-        .toContain(expectation.cases.na.condition)
+        .toContain(`**${expectation.cases.na.verdict}:** ${expectation.cases.na.condition}`)
     })
   })
 
-  describe('POSIX grep patterns compile and match fixture samples', () => {
+  describe('every git grep -nE pattern compiles and matches its fixture sample under bash double-quote rules', () => {
     const cases = checkSlugs.map(slug => ({ input: slug }))
 
     test.each(cases)('$input', ({ input }) => {
@@ -168,23 +199,41 @@ describe('tests/fixtures/ipa-security-audit/*/expected.json', () => {
       })
       const patterns = extractGrepPatterns({ sectionText })
 
-      expect(patterns.length)
-        .toBeGreaterThan(0)
+      expect(patterns)
+        .toHaveLength(expectation.samples.length)
 
-      const results = patterns.map(pattern => {
-        const result = spawnSync('grep', ['-E', pattern], {
-          input: `${expectation.sample}\n`,
-          encoding: 'utf8',
-        })
+      const statuses = patterns.map((pattern, index) => runGitGrep({
+        pattern,
+        sample: expectation.samples[index],
+      }).status)
 
-        expect(result.status)
-          .not.toBe(2)
+      expect(statuses)
+        .toEqual(expectation.samples.map(() => 0))
+    })
+  })
 
-        return result.status === 0
+  describe('negative samples do not match anchored or split patterns', () => {
+    const cases = [
+      { input: '27-xss' },
+      { input: '29-mail-header-injection' },
+    ]
+
+    test.each(cases)('$input', ({ input }) => {
+      const expectation = loadExpectation({ slug: input })
+      const referenceContent = readFileSync(join(repoRoot, expectation.referenceFile), 'utf8')
+      const sectionText = extractCheckSection({
+        referenceContent,
+        ruleHeading: expectation.rule,
       })
+      const patterns = extractGrepPatterns({ sectionText })
 
-      expect(results)
-        .toContain(true)
+      const statuses = patterns.map((pattern, index) => runGitGrep({
+        pattern,
+        sample: expectation.negativeSamples[index],
+      }).status)
+
+      expect(statuses)
+        .toEqual(expectation.negativeSamples.map(() => 1))
     })
   })
 })

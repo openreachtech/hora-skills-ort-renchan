@@ -2,7 +2,14 @@
   "check": 29,
   "referenceFile": "kit/skills/hor-security-audit/references/application-surface.md",
   "rule": "## 29. Mail header injection",
-  "sample": "await mailer.sendMail({ to: req.body.to, subject: req.body.subject })",
+  "samples": [
+    "await mailer.sendMail({ to: req.body.to })",
+    "  to: req.body.to,"
+  ],
+  "negativeSamples": [
+    "await logger.info('sent')",
+    "  copiedFrom: record.source,"
+  ],
   "cases": {
     "vulnerable": {
       "verdict": "FINDING",
