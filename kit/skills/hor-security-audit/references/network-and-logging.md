@@ -42,7 +42,7 @@ git grep -nE "require\(['\"].*log.*['\"]\)|from ['\"].*log.*['\"]|pino|winston|b
 git grep -nE "console\.(log|info|warn|error|debug)" -- '*.js' '*.ts' '*.cjs' \
   | grep -viE "test|\.spec\.|__tests__|/scripts/|/bin/"
 # PII appearing near a log call:
-git grep -nE "(console|logger|log|error|warn|info)\b[^\"'\`]{0,80}\b(email|password|passwd|accessToken|token|secret|phone|fullName|firstName|lastName|ssn|creditCard)\b" -- '*.js' '*.ts' '*.cjs' \
+git grep -nE "(console|logger|log|error|warn|info)[^[:alnum:]_\"'\`]([^\"'\`]{0,78}[^[:alnum:]_\"'\`])?(email|password|passwd|accessToken|token|secret|phone|fullName|firstName|lastName|ssn|creditCard)([^[:alnum:]_]|$)" -- '*.js' '*.ts' '*.cjs' \
   | grep -viE "test|__tests__" | head
 ```
 

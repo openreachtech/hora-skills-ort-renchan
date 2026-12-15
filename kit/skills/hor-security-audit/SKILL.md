@@ -37,6 +37,13 @@ layout — detect it.
    the relevant code lives. If a check's subject does not exist in this project, mark it `N/A`.
 6. **Never record a finding as accepted.** Report it with its evidence. A person decides whether to
    live with it, and that decision is recorded outside this audit.
+7. **Keep the multipart parser where a furo frontend calls the backend.** Such a frontend sends
+   every request as `multipart/form-data`, so the parser is in use even when no operation takes a
+   file, and is never reported as unused ([application-surface.md](./references/application-surface.md) § 20).
+8. **A recommendation that removes middleware carries a check of the frontend's transport.** It
+   says to send one request the way the frontend sends it once the fix is applied, and to confirm
+   the backend still answers it ([application-surface.md](./references/application-surface.md) § 20
+   gives the request for a furo frontend).
 
 ## How to run
 
