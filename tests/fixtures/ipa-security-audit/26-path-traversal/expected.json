@@ -1,0 +1,23 @@
+{
+  "check": 26,
+  "referenceFile": "kit/skills/hor-security-audit/references/code-safety.md",
+  "rule": "## 26. Path traversal and unchecked file paths",
+  "sample": "fs.readFile(path.join(baseDir, req.params.file), 'utf8')",
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "user-controlled input or an archive entry reaches a filesystem operation"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "every caller-influenced path and archive entry resolves inside a fixed root directory"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "the repository performs no filesystem access or archive extraction using caller input"
+    }
+  }
+}
