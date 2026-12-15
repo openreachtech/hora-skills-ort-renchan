@@ -1,0 +1,25 @@
+{
+  "check": 30,
+  "referenceFile": "kit/skills/hor-security-audit/references/application-surface.md",
+  "rule": "## 30. Clickjacking protection",
+  "samples": [
+    "res.setHeader('Content-Security-Policy', \"frame-ancestors 'none'\")"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "MEDIUM",
+      "condition": "an HTML-serving entry point sets neither"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "every HTML entry point sets `CSP frame-ancestors`"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "API-only service serving no HTML pages or browser UI"
+    }
+  }
+}

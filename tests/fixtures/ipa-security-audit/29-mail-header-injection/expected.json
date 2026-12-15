@@ -1,0 +1,30 @@
+{
+  "check": 29,
+  "referenceFile": "kit/skills/hor-security-audit/references/application-surface.md",
+  "rule": "## 29. Mail header injection",
+  "samples": [
+    "await mailer.sendMail({ to: req.body.to })",
+    "  to: req.body.to,"
+  ],
+  "negativeSamples": [
+    "await logger.info('sent')",
+    "  copiedFrom: record.source,"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "untrusted user input flows into `to`, `cc`, `bcc`, `from`, `replyTo`"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "every caller-influenced mail header field strips or rejects `\\r`/`\\n`"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "the repository does not send email"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "check": 28,
+  "referenceFile": "kit/skills/hor-security-audit/references/application-surface.md",
+  "rule": "## 28. HTTP header injection (CRLF)",
+  "samples": [
+    "res.setHeader('Content-Disposition', `attachment; filename=\"${req.query.name}\"`)"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "caller input is interpolated into an HTTP header or redirect `Location`"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "all dynamic HTTP headers and redirect targets reject control characters"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "no HTTP response headers or redirects incorporate caller-supplied values"
+    }
+  }
+}
