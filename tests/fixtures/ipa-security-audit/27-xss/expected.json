@@ -1,0 +1,32 @@
+{
+  "check": 27,
+  "referenceFile": "kit/skills/hor-security-audit/references/code-safety.md",
+  "rule": "## 27. Cross-site scripting (XSS)",
+  "samples": [
+    "<div>{{{ comment.body }}}</div>",
+    "div!= comment.body",
+    "res.setHeader('Content-Type', 'text/html')"
+  ],
+  "negativeSamples": [
+    "if (left !== right) return true",
+    "div= comment.body",
+    "res.setHeader('Content-Type', 'application/json')"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "untrusted or stored input flows into an unescaped HTML/DOM sink"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "user-derived values rely on framework auto-escaping or verified allow-list sanitization"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "JSON/GraphQL-only backend returning no HTML/SVG and holding no frontend templates"
+    }
+  }
+}

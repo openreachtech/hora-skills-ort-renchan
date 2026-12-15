@@ -1,0 +1,27 @@
+{
+  "check": 24,
+  "referenceFile": "kit/skills/hor-security-audit/references/auth-and-transport.md",
+  "rule": "## 24. CSRF protection on state-changing operations",
+  "samples": [
+    "res.cookie('sid', id)",
+    "const origin = req.headers.origin",
+    "app.get('/account/delete', handler)"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "a cookie-authenticated state-changing operation has no CSRF defense"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "every cookie-authenticated write enforces a verified CSRF defense"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "the service does not authenticate via cookies"
+    }
+  }
+}
