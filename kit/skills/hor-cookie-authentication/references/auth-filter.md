@@ -52,7 +52,7 @@ The context turns the header access token into the actor entity, and the visa is
 - `Context.findUser({ accessToken, requestedAt, ... })`: look the access token up and return the actor entity (or `null`).
 - `visaIssuers.hasAuthenticated`: `userEntity !== null`.
 
-**`findUser` refuses a token at or past its `expiredAt`.** An expired row stays in the table until its series is revoked, so this comparison is what ends an access token's 15 minutes, and the storage policy rests on it ([token-models](./token-models.md#how-each-token-is-stored)). The comparison sits in the query, and the method returns the actor, never the token row:
+**`findUser` refuses a token at or past its `expiredAt`.** An expired row stays in the table until the next rotation or until its series is revoked, so this comparison is what ends an access token's 15 minutes, and the storage policy rests on it ([token-models](./token-models.md#how-each-token-is-stored)). The comparison sits in the query, and the method returns the actor, never the token row:
 
 ```js
 import {
