@@ -41,9 +41,11 @@ An update that spends nothing reports a `RotationConflictError`, and `SavingSess
 
 ## Rotation retires the replaced access token
 
-In `app/session/SessionClerk.js`, check `rotateSession()` after `spendRefreshToken()`. If `updatedCount === 0`, return the rotation conflict without deleting any access tokens. Otherwise, delete the existing access tokens for this `sessionKey` before `saveTokenPair()`. If the application inherited a clerk without this step, add `await this.deleteAllAccessTokens({ sessionKey: refreshTokenEntity.sessionKey, transaction })` between the guard and the save.
+Check the application's `app/session/SessionClerk.js`. A clerk inherited from `renchan-boilerplate` can go straight from the spend guard to `saveTokenPair()`, leaving the previous access token valid until expiry.
 
-Use the same transaction throughout. If deletion or saving fails, roll back the spend and any deletion to leave the original token rows unchanged. On commit, only the new access token remains in this series. Other sessions keep their tokens.
+In `rotateSession()`, keep the `updatedCount === 0` return after `spendRefreshToken()` so a conflict leaves the live token intact. After that guard and before `saveTokenPair()`, call `await this.deleteAllAccessTokens({ sessionKey: refreshTokenEntity.sessionKey, transaction })` once.
+
+Use the same transaction throughout. If deletion or saving fails, roll back the spend and any deletion to leave the original rows unchanged. The caller owns rollback when it supplies the transaction. On commit, only the new access token remains in this series. Tokens for other `sessionKey` values remain untouched.
 
 ## Transactions and seams
 
