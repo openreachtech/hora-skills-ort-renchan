@@ -235,7 +235,9 @@ The next renewal comes from a later action or navigation, and presents whatever 
 
 The second row needs no second browser: a tab that renews again before the winner's response has set the next cookie still holds the cookie it presented. Within one browser the frontend of [[hof-cookie-authentication]] already sends one renewal at a time across its tabs, through a Web Locks renewal lock, so the conflict arises mostly where that lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
 
-**Trade-off when retiring access tokens on rotation.** Because `rotateSession()` deletes the existing access tokens of the series ([session-clerk](./session-clerk.md#rotation-retires-the-replaced-access-token)), and the frontend keeps each tab's access token in memory without sharing it across tabs under the Web Locks renewal lock, a renewal in one tab retires the access token held by every other open tab in the same series. On its next request, the other tab receives `Unauthenticated`, renews through the Web Locks lock, and retires the first tab's access token in turn. Web Locks keeps concurrent rotation conflicts rare, but active switching across tabs increases rotation frequency and widens the window in which a tab closing mid-renewal causes the next tab to present a spent cookie and trigger `RefreshTokenReused`.
+**Tabs share the refresh cookie, but each holds its own access token.** When tab A renews, [rotation](./session-clerk.md#rotation-retires-the-replaced-access-token) retires tab B's access token in the same series. B's next protected request gets `Unauthenticated`. If B renews successfully, it retires A's token in turn and retries once. Web Locks lets one tab renew at a time. Alternating requests can still cause a renewal on every switch.
+
+If A closes after the server commits the rotation but before the browser stores the new cookie, B may present the spent cookie. The server then returns `RefreshTokenReused` and revokes the series.
 
 Keeping the session on a conflict is what the frontend is required to do. Which frontend does so depends on the version of its conventions:
 
