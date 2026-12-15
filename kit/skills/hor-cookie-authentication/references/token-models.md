@@ -59,9 +59,9 @@ expiredAt: {
 
 1. its lifetime is the model's fixed 15-minute constant, never read from the environment
 2. the context's lookup (`findUser`) refuses a token at or past its `expiredAt` ([auth-filter](./auth-filter.md#resolving-the-actor-from-the-header))
-3. `revokeSession` deletes every access token of the series, on sign-out and on refresh-token reuse ([session-clerk](./session-clerk.md))
+3. `rotateSession` deletes the replaced access tokens of the series when it issues the next pair ([session-clerk](./session-clerk.md#rotation-retires-the-replaced-access-token)), and `revokeSession` deletes every access token of the series on sign-out and on refresh-token reuse ([session-clerk](./session-clerk.md))
 
-A copy of the access-token table therefore opens only the sessions still inside their 15 minutes. A row is not deleted when it expires. It stays until its series is revoked, and opens nothing in the meantime. `/hor-security-audit` checks the same conditions under its check 23, and cites this section as the written policy.
+A copy of the access-token table therefore opens only the sessions still inside their 15 minutes. A row is not deleted when it expires. It stays until the next rotation or until its series is revoked, and opens nothing in the meantime. `/hor-security-audit` checks the fixed lifetime, expiry enforcement, and revocation cleanup under its check 23 and cites this section as the written policy. Retiring replaced access tokens on rotation is enforced by `SessionClerk` on top of those baseline audit conditions.
 
 `SessionClerk` builds both tokens through `buildWithGeneratedAttributes()`, passing `userId`, `sessionKey` and `generatedAt` (and the plain `refreshToken` for the refresh token). It passes nothing else, so each model works out its own value and expiry:
 
