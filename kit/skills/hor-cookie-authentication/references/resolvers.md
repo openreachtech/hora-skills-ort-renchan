@@ -235,6 +235,8 @@ The next renewal comes from a later action or navigation, and presents whatever 
 
 The second row needs no second browser: a tab that renews again before the winner's response has set the next cookie still holds the cookie it presented. Within one browser the frontend of [[hof-cookie-authentication]] already sends one renewal at a time across its tabs, through a Web Locks renewal lock, so the conflict arises mostly where that lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
 
+**Trade-off when retiring access tokens on rotation.** Because `rotateSession()` deletes the existing access tokens of the series ([session-clerk](./session-clerk.md#rotation-retires-the-replaced-access-token)), and the frontend keeps each tab's access token in memory without sharing it across tabs under the Web Locks renewal lock, a renewal in one tab retires the access token held by every other open tab in the same series. On its next request, the other tab receives `Unauthenticated`, renews through the Web Locks lock, and retires the first tab's access token in turn. Web Locks keeps concurrent rotation conflicts rare, but active switching across tabs increases rotation frequency and widens the window in which a tab closing mid-renewal causes the next tab to present a spent cookie and trigger `RefreshTokenReused`.
+
 Keeping the session on a conflict is what the frontend is required to do. Which frontend does so depends on the version of its conventions:
 
 | `@openreachtech/hora-skills-ort-furo` | What the request runner does on a conflict |
