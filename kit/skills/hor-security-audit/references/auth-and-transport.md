@@ -1,8 +1,8 @@
-# Auth & transport (checks 6–11)
+# Auth & transport (checks 6–11, 24–25)
 
 Authentication / authorization on every endpoint, the public allow-list, datastore transport
-encryption, introspection / debug endpoints, CORS scope, and rate limiting. Referenced from
-[SKILL.md](../SKILL.md).
+encryption, introspection / debug endpoints, CORS scope, rate limiting, CSRF protection, and
+session management. Referenced from [SKILL.md](../SKILL.md).
 
 The right patterns depend on the stack. First identify: the HTTP framework (Express / Fastify / Koa /
 Nest / Hapi …), whether there is a GraphQL server (Apollo / Yoga / Mercurius / a framework
@@ -145,3 +145,77 @@ git grep -nE "x-forwarded-for|X-Forwarded-For|req\.ip|trust proxy|trustProxy|rem
   configuration (bypassable). Recommend keying on the real peer address / a correctly trusted proxy
   chain.
 - **PASS:** limiter applied to the relevant endpoints and keyed on a trustworthy identifier.
+
+## 24. CSRF protection on state-changing operations
+
+Cross-Site Request Forgery arises when a browser automatically attaches authentication cookies to
+cross-site requests that mutate server state (GraphQL mutations, REST POST/PUT/PATCH/DELETE, or
+unsafe GET handlers).
+
+```bash
+# Cookie authentication and CSRF middleware / headers / SameSite settings:
+git grep -nE "cookie-parser|req\.cookies|Set-Cookie|res\.cookie\(|sameSite|csurf|csrf|x-csrf-token|x-xsrf-token|x-requested-with" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+# Origin / Referer and Content-Type enforcement:
+git grep -nE "req\.headers\.(origin|referer)|get\(['\"](origin|referer)['\"]\)|application/json|apollo-require-preflight" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+# GET routes that may mutate state:
+git grep -nE "\.get\([[:space:]]*['\"][^'\"]*(delete|remove|logout|signout|update|create|approve|cancel|reset|verify)" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+```
+
+- **Identify every cookie-authenticated write.** For each GraphQL mutation and REST state-changing
+  endpoint that authenticates via a cookie, confirm which explicit defense blocks cross-site
+  forgeries: `SameSite=Strict` or `SameSite=Lax` (for non-GET writes), a synchronizer / double-submit
+  CSRF token verified server-side, strict `Origin`/`Referer` allow-list matching, or enforcing a
+  non-simple `Content-Type` (such as `application/json` with no `text/plain` or form-encoded
+  fallback) or required custom header (such as `Apollo-Require-Preflight`) backed by a scoped CORS
+  policy (check 10).
+- **Inspect GET handlers.** No `GET` route may mutate server state (creating, updating, deleting,
+  or logging out via a bare GET), because `SameSite=Lax` still sends cookies on top-level GET
+  navigations.
+- **FINDING (HIGH):** a cookie-authenticated state-changing operation has no CSRF defense (no
+  `SameSite=Strict`/`Lax`, no CSRF token, no `Origin`/`Referer` check, and accepts simple
+  cross-origin requests), or a `GET` endpoint mutates server state.
+- **FINDING (MEDIUM):** CSRF defense relies on a bypassable `Origin`/`Referer` check (such as
+  substring/prefix matching or allowing missing headers on browser writes), or mixes
+  `SameSite=None` cookies with no token or custom-header check.
+- **PASS:** every cookie-authenticated write enforces a verified CSRF defense and no `GET` route
+  mutates state.
+- **N/A:** the service does not authenticate via cookies (for example, `Authorization: Bearer`
+  header only) and has no browser cookie-backed mutations (state why).
+
+## 25. Session management (cookie flags, fixation, revocation, lifetime, entropy, no URL tokens)
+
+Weak session handling exposes active accounts through cookie theft, session fixation, lingering
+sessions after logout or role changes, predictable tokens, or tokens leaked via URLs.
+
+```bash
+# Cookie flags and session configuration:
+git grep -nE "res\.cookie\(|Set-Cookie|httpOnly|sameSite|maxAge|expires|express-session|cookie-session|fastify/session" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+# Session regeneration, logout, and role/permission changes:
+git grep -nE "session\.regenerate|session\.destroy|clearCookie|logout|signOut|signIn|login|revoke|invalidate" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+# Token generation entropy and tokens read from URLs:
+git grep -nE "Math\.random\(|randomBytes|randomUUID|req\.query\.(token|session|sessionId|accessToken|jwt)|req\.params\.(token|session)" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+```
+
+- **Check all six controls:**
+  1. **Cookie flags:** session and auth cookies set `httpOnly: true`, `secure: true` in non-local
+     environments, and an explicit `sameSite` (`'lax'` or `'strict'`; `'none'` only when cross-site
+     cookies are strictly required and paired with check 24).
+  2. **Session fixation:** login and privilege escalation issue a fresh session identifier (such as
+     `req.session.regenerate` or a newly generated token) rather than reusing a pre-auth session ID.
+  3. **Revocation:** logout, password change, and permission/role changes invalidate the active
+     session or token server-side (not merely clearing the browser cookie while the token remains
+     valid).
+  4. **Lifetime:** sessions and tokens enforce an explicit expiry (`maxAge` / `expires` / `exp` or
+     server-side `expiredAt`, checked on every lookup).
+  5. **Unpredictability:** session IDs and auth tokens come from a CSPRNG (`crypto.randomBytes`,
+     `crypto.randomUUID`, or equivalent), never `Math.random()`, timestamps, or sequential IDs.
+  6. **No tokens in URLs:** session IDs and bearer tokens are never accepted in or written to URL
+     query strings or path segments (where they leak into access logs, browser history, and
+     `Referer` headers).
+- **FINDING (HIGH):** session or auth tokens use `Math.random()` or predictable values, are passed
+  in URL query/path parameters, are not invalidated server-side on logout or privilege change, or
+  login reuses a pre-existing session ID without regeneration.
+- **FINDING (MEDIUM):** a session cookie omits `httpOnly`, `secure` (non-local), or `sameSite`, or
+  a session/token has no bounded expiry.
+- **PASS:** all six controls hold across every session and auth cookie path.
+- **N/A:** the repository maintains no user sessions or auth cookies (state why).
