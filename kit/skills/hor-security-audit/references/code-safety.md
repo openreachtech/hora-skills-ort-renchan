@@ -110,7 +110,9 @@ HTML/SVG responses and frontend templates when present in the repository.
 
 ```bash
 # Unescaped DOM / framework sinks and raw template interpolation:
-git grep -nE "dangerouslySetInnerHTML|v-html|innerHTML|outerHTML|insertAdjacentHTML|document\.write\(|<%-|\\{\\{\\{|!=" -- '*.js' '*.ts' '*.cjs' '*.mjs' '*.vue' '*.jsx' '*.tsx' '*.ejs' '*.hbs' '*.pug'
+git grep -nE "dangerouslySetInnerHTML|v-html|innerHTML|outerHTML|insertAdjacentHTML|document\.write\(|<%-|\{\{\{" -- '*.js' '*.ts' '*.cjs' '*.mjs' '*.vue' '*.jsx' '*.tsx' '*.ejs' '*.hbs'
+# Pug unescaped interpolation:
+git grep -nE "!=|!\{" -- '*.pug'
 # Raw HTML responses, Markdown/SVG rendering, and dynamic href/src:
 git grep -nE "Content-Type['\"]?[[:space:]]*[:=,][[:space:]]*['\"]text/html|image/svg\+xml|marked\(|markdown-it|showdown|DOMPurify|sanitizeHtml|javascript:" -- '*.js' '*.ts' '*.cjs' '*.mjs' '*.vue' '*.jsx' '*.tsx'
 ```

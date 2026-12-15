@@ -173,10 +173,12 @@ git grep -nE "\.get\([[:space:]]*['\"][^'\"]*(delete|remove|logout|signout|updat
   navigations.
 - **FINDING (HIGH):** a cookie-authenticated state-changing operation has no CSRF defense (no
   `SameSite=Strict`/`Lax`, no CSRF token, no `Origin`/`Referer` check, and accepts simple
-  cross-origin requests), or a `GET` endpoint mutates server state.
+  cross-origin requests), or a `GET` endpoint mutates account or application data (creating,
+  updating, deleting, approving, or changing privileges).
 - **FINDING (MEDIUM):** CSRF defense relies on a bypassable `Origin`/`Referer` check (such as
-  substring/prefix matching or allowing missing headers on browser writes), or mixes
-  `SameSite=None` cookies with no token or custom-header check.
+  substring/prefix matching or allowing missing headers on browser writes), mixes
+  `SameSite=None` cookies with no token or custom-header check, or exposes a logout-only `GET`
+  endpoint (forced logout without data modification).
 - **PASS:** every cookie-authenticated write enforces a verified CSRF defense and no `GET` route
   mutates state.
 - **N/A:** the service does not authenticate via cookies (for example, `Authorization: Bearer`

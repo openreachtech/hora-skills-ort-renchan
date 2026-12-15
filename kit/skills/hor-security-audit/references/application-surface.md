@@ -147,7 +147,8 @@ mail library can inject extra headers, alter recipients, or abuse the mail relay
 ```bash
 # Mail libraries and mail header construction:
 git grep -nE "nodemailer|mailgun|sendgrid|@aws-sdk/client-ses|resend|postmark|createTransport|sendMail\(" -- '*.js' '*.ts' '*.cjs' '*.mjs'
-git grep -nE "(subject|replyTo|reply_to|reply-to|from|bcc|cc)[[:space:]]*:" -- '*.js' '*.ts' '*.cjs' '*.mjs' | head
+# Run on the mail files found above (replace <mail-files> with matched paths):
+git grep -nE "(^|[^[:alnum:]_])(to|cc|bcc|from|subject|replyTo|reply_to|reply-to)[[:space:]]*:" -- <mail-files>
 ```
 
 - **Verify sanitization before the mail client call.** Confirm every user-influenced `subject`,
