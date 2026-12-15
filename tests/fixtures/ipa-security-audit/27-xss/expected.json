@@ -2,7 +2,16 @@
   "check": 27,
   "referenceFile": "kit/skills/hor-security-audit/references/code-safety.md",
   "rule": "## 27. Cross-site scripting (XSS)",
-  "sample": "<div v-html=\"comment.body\" />",
+  "samples": [
+    "<div>{{{ comment.body }}}</div>",
+    "div!= comment.body",
+    "res.setHeader('Content-Type', 'text/html')"
+  ],
+  "negativeSamples": [
+    "if (left !== right) return true",
+    "div= comment.body",
+    "res.setHeader('Content-Type', 'application/json')"
+  ],
   "cases": {
     "vulnerable": {
       "verdict": "FINDING",

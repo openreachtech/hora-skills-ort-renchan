@@ -2,7 +2,11 @@
   "check": 25,
   "referenceFile": "kit/skills/hor-security-audit/references/auth-and-transport.md",
   "rule": "## 25. Session management (cookie flags, fixation, revocation, lifetime, entropy, no URL tokens)",
-  "sample": "const token = Math.random().toString(36); res.cookie('sid', token)",
+  "samples": [
+    "res.cookie('sid', token, { httpOnly: false })",
+    "req.session.regenerate(cb)",
+    "const token = Math.random().toString(36)"
+  ],
   "cases": {
     "vulnerable": {
       "verdict": "FINDING",

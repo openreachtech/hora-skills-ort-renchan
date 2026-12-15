@@ -2,7 +2,10 @@
   "check": 26,
   "referenceFile": "kit/skills/hor-security-audit/references/code-safety.md",
   "rule": "## 26. Path traversal and unchecked file paths",
-  "sample": "fs.readFile(path.join(baseDir, req.params.file), 'utf8')",
+  "samples": [
+    "fs.readFile(path.join(baseDir, req.params.file), 'utf8')",
+    "await tar.extract({ file: archivePath, cwd: outDir })"
+  ],
   "cases": {
     "vulnerable": {
       "verdict": "FINDING",
