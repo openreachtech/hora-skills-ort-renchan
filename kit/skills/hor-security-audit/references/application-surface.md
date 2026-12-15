@@ -1,7 +1,8 @@
-# Application surface (checks 19–22)
+# Application surface (checks 19–22, 28–30)
 
-File-upload validation, exposed unused / scaffold operations, GraphQL query depth / complexity, and
-error-response leakage. Referenced from [SKILL.md](../SKILL.md).
+File-upload validation, exposed unused / scaffold operations, GraphQL query depth / complexity,
+error-response leakage, HTTP header injection, mail header injection, and clickjacking protection.
+Referenced from [SKILL.md](../SKILL.md).
 
 ## 19. File-upload validation (type + content + size)
 
@@ -111,3 +112,79 @@ git grep -nE "stack|err\.stack|error\.stack|formatError|maskError|debug[[:space:
   Recommend a production error formatter that returns a generic message + a correlation id, and logs
   the detail server-side.
 - **PASS:** production responses carry only safe, sanitized errors and write back no input value; detail is logged, not returned.
+
+## 28. HTTP header injection (CRLF)
+
+Placing untrusted input into HTTP response headers or redirect targets without stripping or
+rejecting carriage return (`\r`) and line feed (`\n`) characters can allow header injection,
+response splitting, or unsafe `Content-Disposition` / `Location` values.
+
+```bash
+# Dynamic HTTP response headers and redirects:
+git grep -nE "setHeader\(|writeHead\(|res\.(set|header|append|redirect)\(|Content-Disposition|Location['\"]?[[:space:]]*[:=,]" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+```
+
+- **Inspect every header built from request or database values.** Check `Location` redirects,
+  `Content-Disposition` download filenames, custom `X-*` headers, and cookies set from user input.
+  Even though modern Node HTTP rejects bare `\r`/`\n` in `setHeader`, unvalidated header parameters
+  (such as `filename="..."` with quotes, semicolons, or control characters) and unvalidated
+  `Location` URLs (open redirect) remain exploitable.
+- **FINDING (HIGH):** caller input is interpolated into an HTTP header or redirect `Location`
+  without rejecting `\r`/`\n` control characters or validating redirect targets against an
+  allow-list / relative-path rule.
+- **FINDING (MEDIUM):** `Content-Disposition` filename or header parameter uses raw caller input
+  without stripping control characters, quotes, and semicolons (or RFC 5987 encoding).
+- **PASS:** all dynamic HTTP headers and redirect targets reject control characters and validate or
+  encode caller values safely.
+- **N/A:** no HTTP response headers or redirects incorporate caller-supplied values.
+
+## 29. Mail header injection
+
+Passing untrusted user input into email header fields (`subject`, `to`, `cc`, `bcc`, `from`,
+`replyTo`, or custom headers) without rejecting or stripping `\r` and `\n` before handoff to the
+mail library can inject extra headers, alter recipients, or abuse the mail relay.
+
+```bash
+# Mail libraries and mail header construction:
+git grep -nE "nodemailer|mailgun|sendgrid|@aws-sdk/client-ses|resend|postmark|createTransport|sendMail\(" -- '*.js' '*.ts' '*.cjs' '*.mjs'
+git grep -nE "(subject|replyTo|reply_to|reply-to|from|bcc|cc)[[:space:]]*:" -- '*.js' '*.ts' '*.cjs' '*.mjs' | head
+```
+
+- **Verify sanitization before the mail client call.** Confirm every user-influenced `subject`,
+  `to`, `cc`, `bcc`, `from`, and `replyTo` value is validated before being passed to the mail
+  transport (Mailgun, Nodemailer, SendGrid, SES, and similar): reject or strip `\r` and `\n` (and
+  disallow arbitrary header lists), and validate recipient addresses strictly rather than accepting
+  comma-separated untrusted strings.
+- **FINDING (HIGH):** untrusted user input flows into `to`, `cc`, `bcc`, `from`, `replyTo`,
+  `subject`, or custom mail headers without stripping or rejecting `\r` and `\n` before calling the
+  mail library.
+- **FINDING (MEDIUM):** email sending relies solely on library defaults with no explicit input
+  validation on caller-supplied recipient or subject fields.
+- **PASS:** every caller-influenced mail header field strips or rejects `\r`/`\n` and validates
+  address format before handoff to the mail client.
+- **N/A:** the repository does not send email.
+
+## 30. Clickjacking protection
+
+Without framing restrictions, an attacker can embed application screens inside a transparent
+`<iframe>` and trick signed-in users into clicking unintended actions.
+
+```bash
+# Clickjacking headers and framework security header configs:
+git grep -nE "frame-ancestors|X-Frame-Options|x-frame-options|frameguard|helmet\(|Content-Security-Policy|routeRules|securityHeaders" -- '*.js' '*.ts' '*.cjs' '*.mjs' '*.json'
+```
+
+- **Check every entry point that serves HTML or UI.** Confirm responses include
+  `Content-Security-Policy: frame-ancestors 'none'` (or `'self'`) and/or `X-Frame-Options: DENY`
+  (or `SAMEORIGIN`).
+- **Verify intentionally embeddable views.** Screens meant to be embedded (such as previews or
+  widgets) must narrow `frame-ancestors` to an explicit origin allow-list instead of omitting the
+  header or allowing `*`.
+- **FINDING (MEDIUM):** an HTML-serving entry point sets neither
+  `Content-Security-Policy: frame-ancestors` nor `X-Frame-Options`, or an embeddable preview/widget
+  route omits framing restrictions or allows `*`.
+- **FINDING (LOW):** framing protection relies only on legacy `X-Frame-Options` without
+  `CSP frame-ancestors`, or covers only a subset of HTML routes.
+- **PASS:** every HTML entry point sets `CSP frame-ancestors` (and/or `X-Frame-Options`), and any
+  embeddable route restricts `frame-ancestors` to explicit allowed origins.
+- **N/A:** API-only service serving no HTML pages or browser UI (state so explicitly).
