@@ -1,0 +1,27 @@
+{
+  "check": 25,
+  "referenceFile": "kit/skills/hor-security-audit/references/auth-and-transport.md",
+  "rule": "## 25. Session management (cookie flags, fixation, revocation, lifetime, entropy, no URL tokens)",
+  "samples": [
+    "res.cookie('sid', token, { httpOnly: false })",
+    "req.session.regenerate(cb)",
+    "const token = Math.random().toString(36)"
+  ],
+  "cases": {
+    "vulnerable": {
+      "verdict": "FINDING",
+      "severity": "HIGH",
+      "condition": "session or auth tokens use `Math.random()` or predictable values"
+    },
+    "clean": {
+      "verdict": "PASS",
+      "severity": null,
+      "condition": "all six controls hold across every session and auth cookie path"
+    },
+    "na": {
+      "verdict": "N/A",
+      "severity": null,
+      "condition": "the repository maintains no user sessions or auth cookies"
+    }
+  }
+}

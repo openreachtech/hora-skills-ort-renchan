@@ -114,7 +114,7 @@ of the skill apply to a stack it was not written in.
   production sits behind IAP, the stand-in is the edge of this stack ([§5](#5-the-edge-what-the-browser-actually-connects-to)).
 - **What is universal and what is example.** These hold for any stack: one command in dependency
   order with idempotent steps; loopback-only publishing on a port block and compose project name of
-  its own; an environment name and env file of the stack's own; a seed set of its own in a reserved id band;
+  its own; an environment name and env file of the stack's own; a seed set of its own under its own id prefix;
   waiting on healthchecks to a deadline; the application and background processes started by the
   script; abort on failure and hand over on success. What is example is the *mechanics* of each
   component — and each of those mechanics is an instance of a general shape:
@@ -394,16 +394,16 @@ The environment gets **two seeder directories of its own**, seeded by their own 
   **identical in every environment**, or a read model built here cannot be compared with one built
   anywhere else. A one-line `module.exports = require('../<production-master-dir>/<same-name>.cjs')`
   keeps them the same by construction.
-- **Ids come from a reserved band of their own** — the same 10,000-wide blocks the project's seeder
-  convention already uses, set above every block the other sets use — so a row's origin is readable
-  from its id and the two sets cannot collide even if both are somehow applied.
+- **Ids come from a prefix of their own**, asked of `/hor-bank-id` as `<stack-env>` and numbered as
+  the project's seeder convention says, so a row's origin is readable from its id and the two sets
+  cannot collide even if both are somehow applied.
 - **Seeds insert rows, not files.** A row that claims a stored file whose bytes are absent answers
   404 on the screen that opens it, which reads as a product bug — so the build also **generates the
   binary artifacts the seeds promise**, as a step of its own.
 - **Sign-in has to be possible.** The set includes the accounts the operator signs in with;
   obviously-fake, development-grade, and committed like any other seed row.
 
-The directory layout, the re-export skeleton, the id band, the generated-artifact step and how to
+The directory layout, the re-export skeleton, the id prefix, the generated-artifact step and how to
 keep the set pipeline-shaped are in [seed-data.md](./references/seed-data.md).
 
 ## 7. The runner: one command per intention, and no script that guesses
@@ -578,7 +578,7 @@ example stack's components — the shape carries over
 - [ ] The stack runs under its own environment name (`live-local` is the recommendation) with its own committed `.env.<stack-env>` — a complete, standalone file in which no key is referenced, imported or generated out of another environment's file, even where the values coincide ([§3](#3-environment-a-dedicated-environment-name-with-an-env-file-of-its-own)).
 - [ ] The coexist / must-not-destroy questions have been answered out loud, and the values they force are written in `.env.<stack-env>`; anything the compose file interpolates reaches compose via `--env-file` or the runner's exports ([§3](#3-environment-a-dedicated-environment-name-with-an-env-file-of-its-own)).
 - [ ] If a build may not destroy what the developer has, the system of record's name, every derived name's identity, the read model's name and the object storage location are all the E2E stack's own — these are the failures that are silent ([§3](#3-environment-a-dedicated-environment-name-with-an-env-file-of-its-own)).
-- [ ] Seed data is in the environment's own `<stack-env>-master/` + `<stack-env>/` directories, master rows **re-exported** from the production master, ids in the reserved band, and sign-in accounts included ([§6](#6-data-a-seed-set-of-its-own)).
+- [ ] Seed data is in the environment's own `<stack-env>-master/` + `<stack-env>/` directories, master rows **re-exported** from the production master, ids under its own prefix, and sign-in accounts included ([§6](#6-data-a-seed-set-of-its-own)).
 - [ ] The build generates the binary artifacts the seeds promise ([§6](#6-data-a-seed-set-of-its-own)).
 - [ ] Waiting is on healthchecks with a deadline, and any failure aborts instead of handing over ([§7](#7-the-runner-one-command-per-intention-and-no-script-that-guesses)).
 - [ ] **Each script does one thing and none of them inspects the data to choose a branch**; `up.sh` is literally `clean.sh` → `start.sh` → `seed.sh`, and `--start-only` delegates to `start.sh` ([§7](#7-the-runner-one-command-per-intention-and-no-script-that-guesses)).
@@ -615,7 +615,7 @@ Every detail file uses the same example stack, whose components illustrate the r
   environment, the dotenv/`process.env` precedence rule with the merge that causes it, the
   host-vs-network address split, the port block, and the missing-key-reads-as-`null` behavior (§3, §4)
 - [seed-data.md](./references/seed-data.md) — the master / fixture split of the environment's own
-  seeder directories, the re-export skeleton, the reserved id band, the seed scripts, and the
+  seeder directories, the re-export skeleton, the id prefix, the seed scripts, and the
   generated-artifact step (§6)
 - [runner-and-lifecycle.md](./references/runner-and-lifecycle.md) — the command set, the rule that
   puts each step in `start.sh` or `seed.sh`, a step table per script with the reason each step sits

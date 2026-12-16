@@ -2,11 +2,12 @@
 name: hor-security-audit
 description: >
   Run a READ-ONLY, repo-wide security audit of a JavaScript/TypeScript (Node) project and list
-  its findings — do not fix anything. Covers injection, missing or over-broad auth on HTTP routes
-  and GraphQL operations, port and datastore exposure, secrets, env and stored-token hygiene,
-  dependency risk, CORS, rate limiting, logging/PII, uploads, and error leakage. Use when the user
-  asks for a security check or audit of the codebase. For a diff-only review of pending changes,
-  use /security-review.
+  its findings, without fixing anything. Covers injection, path traversal, XSS, CSRF, session
+  management, missing or over-broad auth on HTTP routes and GraphQL operations, port and datastore
+  exposure, secrets, env and stored-token hygiene, dependency risk, CORS, rate limiting,
+  logging/PII, uploads, HTTP/mail header injection, clickjacking, and error leakage, with an IPA
+  11-item mapping table. Use when the user asks for a security check or audit of the codebase. For
+  a diff-only review of pending changes, use /security-review.
 ---
 
 # Security Audit
@@ -37,6 +38,13 @@ layout — detect it.
    the relevant code lives. If a check's subject does not exist in this project, mark it `N/A`.
 6. **Never record a finding as accepted.** Report it with its evidence. A person decides whether to
    live with it, and that decision is recorded outside this audit.
+7. **Keep the multipart parser where a furo frontend calls the backend.** Such a frontend sends
+   every request as `multipart/form-data`, so the parser is in use even when no operation takes a
+   file, and is never reported as unused ([application-surface.md](./references/application-surface.md) § 20).
+8. **A recommendation that removes middleware carries a check of the frontend's transport.** It
+   says to send one request the way the frontend sends it once the fix is applied, and to confirm
+   the backend still answers it ([application-surface.md](./references/application-surface.md) § 20
+   gives the request for a furo frontend).
 
 ## How to run
 
@@ -95,6 +103,13 @@ type). **LOW** = hardening gap. **INFO** = worth noting, not a vulnerability.
 | 21 | GraphQL query depth / complexity limits | [application-surface.md](./references/application-surface.md) |
 | 22 | Error responses don't leak internals in production | [application-surface.md](./references/application-surface.md) |
 | 23 | Bearer tokens at rest are digests, or short-lived under a written policy | [secrets.md](./references/secrets.md) |
+| 24 | CSRF protection on state-changing operations | [auth-and-transport.md](./references/auth-and-transport.md) |
+| 25 | Session management (cookie flags, fixation, revocation, lifetime, entropy, no URL tokens) | [auth-and-transport.md](./references/auth-and-transport.md) |
+| 26 | Path traversal and unchecked file paths | [code-safety.md](./references/code-safety.md) |
+| 27 | Cross-site scripting (XSS) | [code-safety.md](./references/code-safety.md) |
+| 28 | HTTP header injection (CRLF) | [application-surface.md](./references/application-surface.md) |
+| 29 | Mail header injection | [application-surface.md](./references/application-surface.md) |
+| 30 | Clickjacking protection (`CSP frame-ancestors` / `X-Frame-Options`) | [application-surface.md](./references/application-surface.md) |
 
 ## Additional checks worth proposing
 
@@ -104,15 +119,35 @@ Offer these when relevant (report as findings / PASS / N/A like the rest):
   known key shapes; a secret that was ever committed must be rotated even if later removed.
 - **Datastore auth in production** — DB / cache / queue require a password and are not on a public
   interface.
-- **Cookie / session flags** (`httpOnly` / `secure` / `sameSite`) if cookies are used.
 - **Runtime pinning** (`engines` set; no end-of-life Node version).
 - **Mass-assignment** — endpoints spreading raw request input straight into a DB write.
 
 ## Output
 
-End with: (1) the summary table (every check → verdict), (2) findings most-severe-first, (3) the
-count by severity, and (4) a one-line reminder that nothing was changed. If asked, offer to hand
-specific findings to a fix workflow — but this skill itself never modifies code.
+End with: (1) the summary table (every check -> verdict), (2) findings most-severe-first, (3) the
+count by severity, (4) the IPA 11-item guideline mapping table below, and (5) a one-line reminder
+that nothing was changed. If asked, offer to hand specific findings to a fix workflow, because this
+skill itself never modifies code.
+
+### IPA "How to Secure Your Website" (11-item) mapping table
+
+Include this table at the end of every audit report, marking each item as **Checked** (inspected
+code or config, with check results), **N/A** (the mechanism does not exist in this repository), or
+**Not checked** (skipped or out of reach, with the reason). Never mark an unchecked item as N/A.
+
+| # | IPA item | Covered by checks | Status (Checked / N/A / Not checked) | Note |
+| --- | --- | --- | --- | --- |
+| 1 | SQL injection | 1 | | |
+| 2 | OS command injection | 1, 2 | | |
+| 3 | Unchecked path names / directory traversal | 26 | | |
+| 4 | Flawed session management | 23, 25 | | |
+| 5 | Cross-site scripting (XSS) | 27 | | |
+| 6 | Cross-site request forgery (CSRF) | 24 | | |
+| 7 | HTTP header injection | 28 | | |
+| 8 | Mail header injection | 29 | | |
+| 9 | Clickjacking | 30 | | |
+| 10 | Buffer overflow | N/A for pure JS/TS (note native addons or binary parsers) | | |
+| 11 | Missing access control / authorization | 6, 7 | | |
 
 Write the report in the language the reader is using, as the documentation convention requires of
 any document generated for a reader.
