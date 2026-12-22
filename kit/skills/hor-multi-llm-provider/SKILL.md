@@ -57,7 +57,7 @@ app/tools/
     BaseOpenAIProcessor.js                    OpenAI function_call + file upload (with expiry)
     BaseGeminiAIProcessor.js                  Gemini functionCall + file uri upload
   AiModelProcessor/
-    ClaudeSonnet4_5AiModelProcessor.js        concrete: get aiModel + sendRequestToAi
+    ClaudeSonnet5_6AiModelProcessor.js        concrete: get aiModel + sendRequestToAi
     OpenAiGPT_5_AiModelProcessor.js           (~21 concrete model files, one per model)
     Gemini2_5FlashAiModelProcessor.js
     ...
@@ -84,7 +84,7 @@ app/claudeClient/ | app/geminiClient/ | app/openAiClient/   low-level Launcher/P
 
 Abstract members a concrete processor must satisfy:
 
-- `#get:aiModel` (abstract) — the model-name string the loader matches on (e.g. `'sonnet-4-5'`).
+- `#get:aiModel` (abstract) — the model-name string the loader matches on (e.g. `'sonnet-5-6'`).
 - `#sendRequestToAi({ ... })` (abstract) — non-streaming request; returns an `AiModelResponse`.
 - `#sendStreamRequestToAi({ ..., onText, onComplete })` (abstract) — streaming variant.
 - `#prepareAttachedFiles({ fileUrls })` (concrete default: returns `fileUrls` unchanged) — overridden per
@@ -130,13 +130,13 @@ const {
   AI_MODEL,
 } = CONSTANT_HASH
 
-export default class ClaudeSonnet4_5AiModelProcessor extends BaseClaudeAIProcessor {
+export default class ClaudeSonnet5_6AiModelProcessor extends BaseClaudeAIProcessor {
   static create () {
     return new this()
   }
 
   get aiModel () {
-    return AI_MODEL.CLAUDE_SONNET_4_5.NAME
+    return AI_MODEL.CLAUDE_SONNET_5_6.NAME
   }
 
   async sendRequestToAi ({
