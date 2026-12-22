@@ -42,8 +42,8 @@ string at runtime.
   (`AiAgentDefaultModel → AiModel.name`), overridable per call — never hard-coded. Swapping a model is a
   data change.
 - **Why the access route is separate from the model**: one model is often reachable several ways, and each
-  way differs in the client, the credentials, and the vendor model id (the same Claude model has a
-  different id on the vendor's API than on a cloud platform). Putting the route in the provider base or
+  way differs in the client, the credentials, and the vendor model id (a Claude model can have
+  another id on a cloud platform than on the vendor's API). Putting the route in the provider base or
   the concrete processor would need one class per model per route. A route class owns the client and the
   authentication instead, and the model's DB rows say which routes reach it.
 
@@ -222,7 +222,7 @@ export default class ClaudeSonnet4_5AiModelProcessor extends BaseClaudeAIProcess
 
 - **`targetModelName` and `maxOutputToken` come from the DB row**, not the class. `#get:aiModel` returns
   the app-facing name (`AI_MODEL.*.NAME`); `targetModelName` is the vendor model id on the chosen access
-  route (e.g. `'claude-sonnet-4-5-20250929'` on the vendor API, see section 4).
+  route (e.g. `'claude-sonnet-5-6'` on the vendor API, see section 4).
 - **`isAutoHandleFunctionCall: false`** short-circuits after the first response and returns the raw
   function call — this is exactly what the forced-single-tool actions in the **`hor-ai-agent-structure` skill**
   rely on.
