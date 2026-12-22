@@ -14,11 +14,11 @@ and the **payload channel** differ.
 
 | Vendor | Function-call event | Tool result fed back as | Payload channel | Arguments |
 | --- | --- | --- | --- | --- |
-| Claude | `response.type === 'tool_use'` | `{ type: 'tool_result', tool_use_id, content }` (role `user`) | `payloadParams.messages` | `response.input` (object) |
+| Claude | `response.type === 'tool_use'` | the response's whole content (role `assistant`) + `{ type: 'tool_result', tool_use_id, content }` (role `user`) | `payloadParams.messages` | `response.input` (object) |
 | OpenAI | `response.type === 'function_call'` | original call + `{ type: 'function_call_output', call_id, output }` | `payloadParams.input` | `JSON.parse(response.arguments)` |
 | Gemini | `functionCall` part | `{ role: 'model', parts: [{ functionCall }] }` + `{ role: 'user', parts: [{ functionResponse: { name, response: { result } } }] }` | `payloadParams.contents` | `response.arguments` (already an object) |
 
-Claude's loop, verbatim (the other two mirror it with the shapes above):
+Claude's loop (the other two mirror it with the shapes above):
 
 ```js
 const functionCalls = aiResponses.filter(response => response.type === 'tool_use')
@@ -48,11 +48,20 @@ const toolResults = await functionCalls.reduce(
   Promise.resolve([])
 )
 
-payloadParams.messages.push({
-  role: 'user',
-  content: toolResults,
-})
+payloadParams.messages.push(
+  {
+    role: 'assistant',
+    content: aiResponses,
+  },
+  {
+    role: 'user',
+    content: toolResults,
+  }
+)
 ```
+
+**The `assistant` message goes in first, with every block of the response unchanged**, thinking blocks
+included. Claude's API refuses a `tool_result` that does not follow the message holding its `tool_use`.
 
 `#handleStreamingFunctionCalls()` is the streaming counterpart: it builds the same follow-up payload, then
 calls the streaming fetcher forwarding `{ onText, onComplete }` (Claude/Gemini) or `{ onText, onComplete,
@@ -91,6 +100,15 @@ history-trimming helpers (`#extractFilteredHistoryMessages(...)`, `#createMessag
   `tools` + `toolChoice: generateToolChoice()`.
 - `#generateToolChoice()` — `{ type: 'auto' }` (none) / `{ type: 'tool', name }` (exactly one — the forced
   single tool) / `{ type: 'any' }` (multiple).
+  Claude Opus and Sonnet from 5.5 on, and Claude Fable and Mythos from 5.1 on, reject `tool` and `any`
+  with a 400. For them:
+  - Return `{ type: 'auto', disable_parallel_tool_use: true }`, and name the tool in the instruction.
+  - Set `strict: true` on the tool. Its schema then needs `additionalProperties: false` on every object,
+    and a keyword strict mode does not support, such as `minimum`, is a 400 too.
+  - Treat a reply without the call as a failed step, and one whose `stop_reason` is
+    `schema_enforcement_failed` as well, whatever calls it holds.
+- `temperature` (`emotionalLevel`) — Claude 4.7 and later reject any value but the default, and API version
+  `2026-10-21` rejects the field on every model. Omit it for both.
 - `#formatSingleMessage()` — role from `MESSAGE_SENDER_CATEGORY.HUMAN.ID` → `'user'` else `'assistant'`;
   appends document linkages + one-time documents.
 - `#generateMessagesContent()` / `#generateFileSource()` — text block + file blocks; a file block prefers
