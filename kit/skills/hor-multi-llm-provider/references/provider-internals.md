@@ -14,11 +14,11 @@ and the **payload channel** differ.
 
 | Vendor | Function-call event | Tool result fed back as | Payload channel | Arguments |
 | --- | --- | --- | --- | --- |
-| Claude | `response.type === 'tool_use'` | `{ type: 'tool_result', tool_use_id, content }` (role `user`) | `payloadParams.messages` | `response.input` (object) |
+| Claude | `response.type === 'tool_use'` | the response's whole content (role `assistant`) + `{ type: 'tool_result', tool_use_id, content }` (role `user`) | `payloadParams.messages` | `response.input` (object) |
 | OpenAI | `response.type === 'function_call'` | original call + `{ type: 'function_call_output', call_id, output }` | `payloadParams.input` | `JSON.parse(response.arguments)` |
 | Gemini | `functionCall` part | `{ role: 'model', parts: [{ functionCall }] }` + `{ role: 'user', parts: [{ functionResponse: { name, response: { result } } }] }` | `payloadParams.contents` | `response.arguments` (already an object) |
 
-Claude's loop, verbatim (the other two mirror it with the shapes above):
+Claude's loop (the other two mirror it with the shapes above):
 
 ```js
 const functionCalls = aiResponses.filter(response => response.type === 'tool_use')
@@ -48,11 +48,20 @@ const toolResults = await functionCalls.reduce(
   Promise.resolve([])
 )
 
-payloadParams.messages.push({
-  role: 'user',
-  content: toolResults,
-})
+payloadParams.messages.push(
+  {
+    role: 'assistant',
+    content: aiResponses,
+  },
+  {
+    role: 'user',
+    content: toolResults,
+  }
+)
 ```
+
+**The `assistant` message goes in first, with every block of the response unchanged**, thinking blocks
+included. Claude's API refuses a `tool_result` that does not follow the message holding its `tool_use`.
 
 `#handleStreamingFunctionCalls()` is the streaming counterpart: it builds the same follow-up payload, then
 calls the streaming fetcher forwarding `{ onText, onComplete }` (Claude/Gemini) or `{ onText, onComplete,
