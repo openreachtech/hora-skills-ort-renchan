@@ -33,7 +33,8 @@ never an open-ended "let the AI decide what to do next" loop.
 - **Why one forced tool call per AI step**: each AI step declares exactly one tool and forces it
   (`toolChoices: [{ name }]`, `isAutoHandleFunctionCall: false`), then reads the function-call arguments
   as the step's typed output. This turns a free-text model into a structured function returning a known
-  shape, so the surrounding code can validate and branch on it.
+  shape, so the surrounding code can validate and branch on it. Newer Claude
+  models refuse a forced tool; `/hor-multi-llm-provider` names them and says what to send instead.
 - **Why load the tool schema from the DB**: the tool JSON (name, description, parameters) lives in the
   `AiTool` table, not in code. The action only holds the tool's **id**; swapping wording or parameters is
   a data change, not a deploy. See the **`hor-ai-prompt-document-store` skill**.
