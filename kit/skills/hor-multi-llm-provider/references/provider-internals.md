@@ -91,6 +91,15 @@ history-trimming helpers (`#extractFilteredHistoryMessages(...)`, `#createMessag
   `tools` + `toolChoice: generateToolChoice()`.
 - `#generateToolChoice()` — `{ type: 'auto' }` (none) / `{ type: 'tool', name }` (exactly one — the forced
   single tool) / `{ type: 'any' }` (multiple).
+  Claude Opus and Sonnet from 5.5 on, and Claude Fable and Mythos from 5.1 on, reject `tool` and `any`
+  with a 400. For them:
+  - Return `{ type: 'auto', disable_parallel_tool_use: true }`, and name the tool in the instruction.
+  - Set `strict: true` on the tool. Its schema then needs `additionalProperties: false` on every object,
+    and a keyword strict mode does not support, such as `minimum`, is a 400 too.
+  - Treat a reply without the call as a failed step, and one whose `stop_reason` is
+    `schema_enforcement_failed` as well, whatever calls it holds.
+- `temperature` (`emotionalLevel`) — Claude 4.7 and later reject any value but the default, and API version
+  `2026-10-21` rejects the field on every model. Omit it for both.
 - `#formatSingleMessage()` — role from `MESSAGE_SENDER_CATEGORY.HUMAN.ID` → `'user'` else `'assistant'`;
   appends document linkages + one-time documents.
 - `#generateMessagesContent()` / `#generateFileSource()` — text block + file blocks; a file block prefers

@@ -23,14 +23,14 @@ discovery never instantiates the abstract base.
 
 ## Route rows
 
-`AiModelAccessRoute` holds one row per model and route the model is reachable through. The same model has
-a different `targetModelName` on each route:
+`AiModelAccessRoute` holds one row per model and route the model is reachable through. Each
+row carries the id its own route takes, and two routes may take the same one:
 
 | `AiModel.name` | `accessRouteName` | `targetModelName` shape | `isDefault` |
 | --- | --- | --- | --- |
-| `sonnet-4-5` | `direct` | `claude-sonnet-4-5-20250929` | true |
-| `sonnet-4-5` | `vertex-ai` | `claude-sonnet-4-5@20250929` | false |
-| `sonnet-4-5` | `bedrock` | `anthropic.claude-sonnet-4-5-20250929-v1:0` | false |
+| `sonnet-5-6` | `direct` | `claude-sonnet-5-6` | true |
+| `sonnet-5-6` | `vertex-ai` | `claude-sonnet-5-6` | false |
+| `sonnet-5-6` | `bedrock` | `global.anthropic.claude-sonnet-5-6` | false |
 
 Swapping the route for a model is a data change: flip `isDefault` between its rows. Disabling a route is
 `isActive: false`. A model with no rows uses `direct` and `AiModel.targetModelName`.
@@ -139,9 +139,9 @@ new GoogleGenAI({
 - **An SDK client throws on a failed request.** `ClaudeSdkApiClient` must convert the thrown error into
   whatever the capsule's `#hasError()` reads, so callers still get a normalized error response and never
   a route-specific exception.
-- **`targetModelName` takes the Vertex spelling**, which puts the version after an `@` (for example
-  `claude-sonnet-4-5@20250929`), where the direct id uses a dash. Seed it as its own
-  `AiModelAccessRoute` row.
+- **`targetModelName` takes the Vertex spelling**, which is the direct id for Claude 4.6 and later. An
+  older model puts the version after an `@` (for example `claude-haiku-4-5@20251001`), where the direct id
+  uses a dash. Seed it as its own `AiModelAccessRoute` row.
 - **`supportsFileUpload` is `false`** for both classes. The SDK rewrites only the message paths, so the
   Files API upload in `#prepareAttachedFiles()` does not go through it.
 - **Gemini on Vertex** needs a client with the same surface as the direct Gemini client
@@ -218,10 +218,10 @@ export default class ClaudeBedrockAiAccessRoute extends BaseAiAccessRoute {
   `invoke-with-response-stream` when streaming), and sets `anthropic_version` when the body lacks it. It
   also copies the `anthropic-beta` header into the body, so the `files-api` beta has no use here. The same
   `ClaudeSdkApiClient` and `SendMessageToClaudeCapsule` serve this route and the Vertex AI route.
-- **`targetModelName` takes the Bedrock spelling**, in the shape `anthropic.claude-sonnet-4-5-20250929-v1:0`.
-  A model that Bedrock serves only through a cross-region inference profile takes the profile id, which
-  prefixes a geography (for example `us.anthropic.claude-...`). Seed the id the Bedrock console lists for
-  the region, and confirm the AWS account may invoke that model there.
+- **`targetModelName` takes the Bedrock spelling**, in the shape `global.anthropic.claude-sonnet-5-6`.
+  That is an inference profile id. Its prefix says where AWS routes the request, `global` or a geography
+  such as `us`, and most regions refuse the id without one. Seed the id the Bedrock console lists for the
+  region, and confirm the AWS account may invoke that model there.
 - **`supportsFileUpload` is `false`**, for the same reason as on Vertex AI: the SDK rewrites only the
   message paths.
 - **This route serves Claude only**, because `@anthropic-ai/bedrock-sdk` serves Claude models. Another
