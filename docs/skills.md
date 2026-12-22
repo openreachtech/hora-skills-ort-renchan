@@ -93,6 +93,12 @@ Each skill lives at `kit/skills/<name>/`, directly under the skills directory, a
 | :-- | :-- |
 | `hor-backend-testing` | Where a test file goes (`tests/__tests__` vs `tests/_orders`), how run order among DB-writing tests is guaranteed, how to run the suite, and the purity rules for tests and doubles. |
 | `hor-build-e2e-test-environment` | Build, run and debug the hand-operated local E2E stack under `e2e/docker/` — its containers, the reverse-proxy edge where production has one, its seed set, and the `up`/`start`/`seed`/`clean`/`down` scripts. |
+
+### Troubleshooting
+
+| Skill | Summary |
+| :-- | :-- |
+| `hor-traps` | A symptom index: which skill to open when a request, a screen or a test run fails in a way that points at the application while the cause lies in the proxy, the environment file or the machine. |
 ---
 
 ## Installing them
